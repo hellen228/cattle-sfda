@@ -1,0 +1,16 @@
+experiment_id: E3
+status: prepared_manual_execution_requires_preflight
+name: student_teacher_confidence_weighted
+run_name: E3_student_confidence
+training: true
+trainer: src.moral.trainer.MoralDetectionTrainer
+initialization: models/teacher.pt (replaced by extracted bundle path)
+data: configs/datasets/dataset_b_phase5_moral.yaml (runtime override)
+train_manifest: manifests/phase5_train.csv
+enriched_pseudolabel_images_csv: results/pseudolabels_moral_v0_full/images.csv
+enriched_pseudolabel_audit_csv: results/pseudolabels_moral_v0_full/pseudo_labels_audit.csv
+weight_mode: confidence
+alpha: 1.0
+beta: 1.0
+class_balance: false
+common_config: configs/phase5/common.yaml

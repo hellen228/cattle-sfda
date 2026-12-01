@@ -1,0 +1,78 @@
+# Entornos Python
+.venv*/
+venv*/
+env*/
+ENV/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+
+# Datos locales y bundles
+data/
+datasets/
+bundles/
+bundle/
+training_bundle/
+*training-bundle*
+*.zip
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+
+# Resultados, checkpoints, modelos y caches
+results/
+runs/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.engine
+*.joblib
+*.cache
+*.npy
+*.npz
+*.pkl
+*.pickle
+Ultralytics/
+ultralytics_config/
+matplotlib_config/
+
+# Configuración runtime/local; conservar configs versionadas del protocolo
+*.runtime.yaml
+*.runtime.yml
+*.local.yaml
+*.local.yml
+config.local.*
+phase5_generation.runtime.yaml
+experiment_lock.json
+
+# Credenciales, certificados y secretos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.*
+secrets/
+.aws/
+.ssh/
+
+# Temporales y plataformas
+*.tmp
+*.temp
+*.swp
+*.bak
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Entornos de desarrollo
+.vscode/
+.idea/

@@ -1,0 +1,14 @@
+# Base inicial; instalar en el entorno remoto después de elegir su imagen CUDA/driver.
+# PyTorch/torchvision corresponden a las versiones registradas del entorno anterior;
+# seleccionar el índice/wheel compatible con el proveedor de GPU antes de instalarlas.
+torch==2.14.0
+torchvision==0.29.0
+ultralytics==8.4.163
+
+# Datos, carga de configuración y pruebas ligeras.
+numpy==2.5.3
+pandas==3.0.6
+scikit-learn==1.9.1
+joblib==1.6.0
+PyYAML==6.0.3
+pytest>=8,<10

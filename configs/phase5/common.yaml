@@ -1,0 +1,65 @@
+protocol_version: phase5.0
+status: prepared_not_run
+device: '0'
+initialization:
+  checkpoint: models/teacher.pt (replaced by extracted bundle path)
+  sha256: 8b23f0f677f9eea3421e4f1c25ccf9732e49b1cf91424c1bec8cefae5efb74b2
+  class_count: 2
+  architecture: YOLOv8s Detect, reg_max=16
+seed: 42
+deterministic: true
+image_size: 640
+epochs: 150
+patience: 0
+batch: 16
+workers: 8
+optimizer: auto
+pretrained: true
+save: true
+val: false
+validation_during_fit: false
+budget_note: Match historical Student budget (150 epochs, batch 16, 640 px).
+augmentations:
+  mosaic: 0.0
+  mixup: 0.0
+  cutmix: 0.0
+  copy_paste: 0.0
+  degrees: 0.0
+  translate: 0.0
+  scale: 0.0
+  shear: 0.0
+  perspective: 0.0
+  flipud: 0.0
+  fliplr: 0.0
+  hsv_h: 0.015
+  hsv_s: 0.7
+  hsv_v: 0.4
+  auto_augment: null
+  erasing: 0.0
+  close_mosaic: 0
+  amp: true
+  rect: false
+loss:
+  box: 7.5
+  cls: 0.5
+  dfl: 1.5
+  cls_pw: 0.0
+optimizer_hyperparameters:
+  lr0: 0.01
+  lrf: 0.01
+  momentum: 0.937
+  weight_decay: 0.0005
+  warmup_epochs: 3.0
+  warmup_momentum: 0.8
+  warmup_bias_lr: 0.1
+moral:
+  class_balance_enabled: false
+  w_min: 0.05
+  w_max: 1.0
+  class_weights: null
+output_root: results/phase5_runs
+notes:
+- E1/E3/E4 deben usar el mismo enriched train CSV y el mismo modelo inicial; solo
+  cambia moral.weight_mode.
+- No seleccionar épocas con legacy_val pseudo etiquetas. Evaluar por separado con
+  el manifiesto de desarrollo y declarar su exposición histórica.
