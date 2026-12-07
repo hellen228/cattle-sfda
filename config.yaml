@@ -1,0 +1,128 @@
+# Rutas locales verificadas el 2026-11-22. Actualizarlas explícitamente en GPU remota.
+project:
+  original_root: /home/hellen/Documentos/AAgainPFC
+  seed: 42
+  image_size: 640
+  classes:
+    0: stand
+    1: lying_down
+
+data:
+  dataset_a:
+    root: /home/hellen/Documentos/AAgainPFC/DatasetA_Teacher_v2
+    yaml: /home/hellen/Documentos/AAgainPFC/DatasetA_Teacher_v2/dataset.yaml
+  dataset_b:
+    root: /home/hellen/Documentos/AAgainPFC/DatasetB
+    # Referencias históricas para comparación; no se copian ni modifican.
+    pseudo_unfiltered: /home/hellen/Documentos/AAgainPFC/DatasetB_pseudo
+    pseudo_filtered: /home/hellen/Documentos/AAgainPFC/DatasetB_pseudo_tau0278
+    student_split_unfiltered: /home/hellen/Documentos/AAgainPFC/DatasetB_Student_Split/sin_filtro
+    student_split_filtered: /home/hellen/Documentos/AAgainPFC/DatasetB_Student_Split/con_filtro
+
+# Inventario y auditoría históricos. Todas las rutas fueron comprobadas en el proyecto original.
+audit:
+  student_split_manifest: /home/hellen/Documentos/AAgainPFC/DatasetB_Student_Split/split_manifest.csv
+  video_mapping_manifests:
+    - /home/hellen/Documentos/AAgainPFC/Experimento2_Diagnostico/muestra_representativa.csv
+    - /home/hellen/Documentos/AAgainPFC/Experimento2_Diagnostico/muestra_dirigida.csv
+  pilot_development:
+    root: /home/hellen/Documentos/AAgainPFC/DatasetB_Test_Piloto
+    selection_manifest: /home/hellen/Documentos/AAgainPFC/DatasetB_Test_Piloto/seleccion_test_piloto.csv
+  pilot2_diagnostic_root: /home/hellen/Documentos/AAgainPFC/DatasetB_Test_Piloto2
+  pilot_candidate_images: /home/hellen/Documentos/AAgainPFC/imagenes_test_piloto
+  inventory_sources:
+    - name: dataset_a_raw
+      root: /home/hellen/Documentos/AAgainPFC/DatasetA
+      label_policy: not_expected
+      role: source_images
+    - name: dataset_a_teacher_legacy
+      root: /home/hellen/Documentos/AAgainPFC/DatasetA_Teacher
+      label_policy: expected
+      role: historical_training_dataset
+    - name: dataset_a_teacher_v2
+      root: /home/hellen/Documentos/AAgainPFC/DatasetA_Teacher_v2
+      label_policy: expected
+      role: teacher_training_dataset
+    - name: dataset_b_raw
+      root: /home/hellen/Documentos/AAgainPFC/DatasetB
+      label_policy: not_expected
+      role: target_unlabeled_images
+    - name: dataset_b_pseudo_unfiltered
+      root: /home/hellen/Documentos/AAgainPFC/DatasetB_pseudo
+      label_policy: expected
+      role: pseudo_labels_unfiltered
+    - name: dataset_b_pseudo_filtered
+      root: /home/hellen/Documentos/AAgainPFC/DatasetB_pseudo_tau0278
+      label_policy: expected
+      role: pseudo_labels_filtered
+    - name: student_split_unfiltered
+      root: /home/hellen/Documentos/AAgainPFC/DatasetB_Student_Split/sin_filtro
+      label_policy: expected
+      role: historical_student_split
+    - name: student_split_filtered
+      root: /home/hellen/Documentos/AAgainPFC/DatasetB_Student_Split/con_filtro
+      label_policy: expected
+      role: historical_student_split
+    - name: pilot_development
+      root: /home/hellen/Documentos/AAgainPFC/DatasetB_Test_Piloto
+      label_policy: expected
+      role: historical_development_pilot
+    - name: pilot2_diagnostic
+      root: /home/hellen/Documentos/AAgainPFC/DatasetB_Test_Piloto2
+      label_policy: expected
+      role: historical_diagnostic_pilot
+    - name: pilot_candidate_images
+      root: /home/hellen/Documentos/AAgainPFC/imagenes_test_piloto
+      label_policy: not_expected
+      role: historical_pilot_candidate_pool
+
+models:
+  teacher_best: /home/hellen/Documentos/AAgainPFC/runs/YOLO_Teacher_DatasetA_v2/weights/best.pt
+  morphological: /home/hellen/Documentos/AAgainPFC/DatasetA_morphological_model/morphological_model.joblib
+  morphological_metadata: /home/hellen/Documentos/AAgainPFC/DatasetA_morphological_model/morphological_model_parameters.json
+  students:
+    sin_filtro: /home/hellen/Documentos/AAgainPFC/runs/Student_DatasetB_sin_filtro/weights/best.pt
+    con_filtro: /home/hellen/Documentos/AAgainPFC/runs/Student_DatasetB_con_filtro/weights/best.pt
+
+pseudolabel_generation:
+  # Valores registrados como defaults en generar_pseudo_labels.py; no son umbrales finales.
+  teacher_confidence_threshold: 0.25
+  nms_iou: 0.70
+  max_detections: 300
+  morphology_tau: 0.278317
+  image_size: 640
+  output_dir: results/pseudolabels
+  audit_file: results/pseudolabels/pseudo_labels_audit.csv
+  image_manifest: results/pseudolabels/images.csv
+  inventory_manifest: manifests/dataset_inventory.csv
+  exclude_test_manifest: splits/test.csv
+  exclude_inventory_splits: [val, test]
+  exclude_historical_pilot_related: true
+
+moral:
+  status: implemented_v0_forward_loss_backward_verified
+  reliability:
+    modes: [uniform, confidence, morphology, combined]
+    formula: "w_i = clip(confidence_teacher^alpha * morphology_score^beta, w_min, 1)"
+    alpha: 1.0
+    beta: 1.0
+  class_balance:
+    enabled: false
+    note: "No implementar balance dinámico de clases en MORAL v0."
+  instance_weight:
+    formula: "clip(q_i, min_weight, max_weight)"
+    min_weight: 0.05
+    max_weight: 1.0
+  weighted_loss_components:
+    - classification
+    - box
+    - dfl
+  implementation_note: >-
+    Implementación local compatible con Ultralytics 8.4.163. Debe recibir el CSV
+    enriquecido y el manifiesto explícito de train; no modificar la pérdida agregada
+    sin asociación por instancia y anchor positivo.
+
+outputs:
+  runs: results/runs
+  evaluations: results/evaluations
+  manifests: manifests

@@ -40,7 +40,7 @@ pérdida en este repositorio.
 ## Relación con el proyecto original
 
 Los datos, anotaciones, modelos, auditorías y resultados originales permanecen
-en `<LOCAL_WORKSPACE>/AAgainPFC`; este repositorio solo los referencia en
+en `/home/hellen/Documentos/AAgainPFC`; este repositorio solo los referencia en
 `config.yaml`, no los copia ni modifica. Las rutas configuradas son las rutas
 locales verificadas el 2026-11-22 y deben actualizarse de forma explícita en
 una máquina remota. No se crean enlaces simbólicos.
@@ -83,7 +83,7 @@ lo permitan y no atribuir significancia estadística a una sola corrida.
 
 No se ejecutaron entrenamientos ni se instalaron dependencias al crear esta
 estructura. El directorio está dentro del repositorio Git padre
-`<LOCAL_WORKSPACE>` y deliberadamente no contiene un `.git` propio.
+`/home/hellen/Documentos` y deliberadamente no contiene un `.git` propio.
 
 ## Auditoría de datos (Fase 2)
 

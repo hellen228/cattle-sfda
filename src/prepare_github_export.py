@@ -29,7 +29,7 @@ ALLOWLIST = (
     "docs/remote_training_guide.md", "docs/experimental_protocol.md",
     "docs/moral_implementation_design.md", "docs/github_allowlist.md",
 )
-PRIVATE_ROOTS = ("<LOCAL_WORKSPACE>", "C:\\Users\\")
+PRIVATE_ROOTS = ("/home/hellen/Documentos", "C:\\Users\\")
 
 
 def _git_root(path: Path) -> Path | None:
