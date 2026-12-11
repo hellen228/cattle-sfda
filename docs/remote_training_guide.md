@@ -1,5 +1,9 @@
 # Entrenamiento remoto E1/E3/E4
 
+> La compatibilidad de arranque con `val=False` se implementa fuera de MORAL en
+> `src/training_lifecycle.py`, usado por ambos launchers. Evita cargar validación
+> durante la inicialización sin modificar pérdida, datos train u optimizador.
+
 > **PowerShell B1-r2:** usar [windows_training_b1_r2.md](windows_training_b1_r2.md),
 > con variables `$env:`, `$Batch`, Python directo del venv y comandos comprobados
 > por exit code. El smoke portable es `python -m src.run_gpu_smoke`, no `<<'PY'`.

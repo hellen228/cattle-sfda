@@ -53,6 +53,7 @@ class TrainingProfileTests(unittest.TestCase):
     def test_smoke_passes_one_epoch_to_same_trainer_without_changing_recipe(self):
         from src.run_gpu_smoke import run_smoke
         from src.moral.trainer import MoralDetectionTrainer
+        from src.training_lifecycle import MoralTrainingOnlyTrainer
         from unittest.mock import Mock
         common=yaml.safe_load((ROOT/'configs/phase8/common.yaml').read_text())
         experiment=yaml.safe_load((ROOT/'configs/phase8/E7.yaml').read_text())
@@ -65,7 +66,8 @@ class TrainingProfileTests(unittest.TestCase):
                 run_smoke(Path('unused'),8,'0','test')
         passed=fake.train.call_args.kwargs
         self.assertEqual(passed['epochs'],1)
-        self.assertIs(passed['trainer'],MoralDetectionTrainer)
+        self.assertIs(passed['trainer'],MoralTrainingOnlyTrainer)
+        self.assertTrue(issubclass(passed['trainer'],MoralDetectionTrainer))
         self.assertEqual(passed['moral_weight_mode'],'combined')
         self.assertFalse(passed['val'])
         self.assertEqual(passed['patience'],0)

@@ -5,6 +5,12 @@
 > `src.run_gpu_smoke` ofrece ahora un smoke portable explícito de una época,
 > con inicio protegido para multiprocessing en Windows; no se ejecutó aquí.
 
+> **Compatibilidad de inicialización:** `src.training_lifecycle.MoralTrainingOnlyTrainer`
+> es ahora la entrada usada por el launcher y el smoke. Hereda el trainer/modelo/
+> pérdida MORAL sin cambios. Para `val=False` sustituye solo el loader de
+> validación creado incondicionalmente por Ultralytics por metadatos vacíos y un
+> validator que no puede ejecutarse. No abre imágenes/labels de reserva.
+
 ## Identidad y estado
 
 - **B0**: DatasetB original; E1/E3/E4, 369 imágenes y 6842/36 pseudoetiquetas.
@@ -209,7 +215,7 @@ from pathlib import Path
 import torch
 from ultralytics import YOLO
 from src.run_phase5_experiment import validate_experiment, _load_experiment
-from src.moral.trainer import MoralDetectionTrainer
+from src.training_lifecycle import MoralTrainingOnlyTrainer
 from src.moral.loss import MoralV8DetectionLoss
 from src.batch_safety import attach_batch_guard
 
@@ -264,7 +270,7 @@ attach_batch_guard(model, batch, check['version_id'])
 model.add_callback('on_train_start', before)
 model.add_callback('on_train_batch_end', after_batch)
 model.add_callback('on_train_end', finish)
-model.train(trainer=MoralDetectionTrainer,
+model.train(trainer=MoralTrainingOnlyTrainer,
     data=experiment['data'], moral_images_csv=experiment['enriched_pseudolabel_images_csv'],
     moral_metadata_csv=experiment['enriched_pseudolabel_audit_csv'],
     moral_weight_mode='combined', moral_alpha=1., moral_beta=1., moral_w_min=common['moral']['w_min'],
@@ -306,6 +312,28 @@ pasa explícitamente el trainer MORAL y los CSV/pesos por instancia. No sustitui
 el trainer por `DetectionTrainer` estándar ni reemplazar `init_criterion()`
 para silenciar validación. Los archivos `src/moral/` se preservaron idénticos.
 Los tests de seguridad y el callback del smoke comprueban esta separación.
+
+### Inicialización del loader con `val=False` (corrección posterior)
+
+Se reportó en Windows un smoke que falló antes del primer forward: el motor
+8.4.163 construye siempre `test_loader` en `_build_train_pipeline`, aunque
+`val=False`. Los overrides `validate()` y `final_eval()` no cubrían ese arranque.
+No fue una comprobación de VRAM ni un resultado oficial; conservar ese intento.
+
+El adaptador externo `MoralTrainingOnlyTrainer` intercepta únicamente el loader
+val desactivado y el validator. Devuelve dataset/labels vacíos, cero workers y
+rechaza iteración, lectura de muestras o ejecución del validator. No devuelve
+None ni reutiliza train como supuesta validación: el motor requiere metadatos
+como `test_loader.dataset` para logging/max_det/cleanup. El pipeline upstream
+de train, optimizador, scheduler, acumulación y escalado de decay se conserva.
+`get_model`, criterio, dataset train, `validate` y `final_eval` se heredan sin
+modificar `src/moral/` ni el paquete instalado. El campo trainer de las configs
+identifica el núcleo MORAL; el preflight registra además el adaptador efectivo.
+
+La regresión ejecuta la ruta real de construcción del pipeline con fixtures y
+sin forward/backward; no equivale a haber validado CUDA real. Actualizar código,
+repetir tests y comprobar un nombre smoke nuevo. No tocar el lock oficial ni
+borrar salidas fallidas. Otro smoke requiere autorización específica adicional.
 
 ### 4. E5: ejecución futura, solo después de revisión y autorización
 

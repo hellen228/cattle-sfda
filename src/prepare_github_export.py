@@ -31,6 +31,7 @@ ALLOWLIST = (
     "docs/moral_implementation_design.md", "docs/github_allowlist.md",
     "src/training_profiles.py", "src/batch_safety.py", "src/evaluate_preliminary.py",
     "src/run_gpu_smoke.py",
+    "src/training_lifecycle.py",
     # Reviewed, data-free historical documentation, analysis code and unit tests.
     "configs/phase5/E0.yaml", "configs/phase5/E2.yaml",
     "docs/manual_execution_guide.md", "docs/preliminary_evaluation.md",

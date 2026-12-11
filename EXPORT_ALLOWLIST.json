@@ -41,6 +41,7 @@
     "src/batch_safety.py",
     "src/evaluate_preliminary.py",
     "src/run_gpu_smoke.py",
+    "src/training_lifecycle.py",
     "configs/phase5/E0.yaml",
     "configs/phase5/E2.yaml",
     "docs/manual_execution_guide.md",

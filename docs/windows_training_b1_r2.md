@@ -122,7 +122,27 @@ La auditoría de batch solo inspecciona loader/CUDA; no hace forward/backward.
 
 ## 5. Smoke portable: una época, NO un experimento oficial
 
-`src.run_gpu_smoke` sustituye el here-document Bash. Es un módulo con
+### Si falló el intento anterior durante la creación del loader val
+
+Ultralytics8.4.163 intenta construir ese loader incluso con val=False. La entrada
+del smoke/launcher usa ahora `MoralTrainingOnlyTrainer`, un adaptador externo que
+no lee imágenes de validación: solo ofrece metadatos vacíos y bloquea iteración
+y evaluación. Se conservan la pérdida y todo el núcleo `src/moral/` sin cambios.
+
+Conservar `results/phase8_smoke/b1_r2_combined_batch8_1epoch/` y su log. No borrar,
+sobrescribir ni reanudarlo. Después de actualizar el código, repetir primero los
+tests. Para el próximo **check**, usar otro nombre, por ejemplo:
+
+```powershell
+$SmokeName = "b1_r2_combined_batch${Batch}_1epoch_retry1"
+Invoke-PythonChecked -m src.run_gpu_smoke --runtime-dir $Runtime --batch-size $Batch --device 0 --name $SmokeName --check
+```
+
+Ese check no entrena. Un nuevo `--run` sigue requiriendo autorización específica;
+batch8 no está validado en VRAM por el fallo anterior. No recrear ni modificar
+el runtime/lock oficial si sus datos/configs no cambiaron.
+
+Para un primer smoke, `src.run_gpu_smoke` sustituye el here-document Bash. Es un módulo con
 `if __name__ == '__main__'` y `multiprocessing.freeze_support()`; no ejecuta
 entrenamiento al importarse en un worker Windows. Mantiene el trainer y criterio
 MORAL, E7 combined, los aumentos y el batch acordado, pero fija **una época**.

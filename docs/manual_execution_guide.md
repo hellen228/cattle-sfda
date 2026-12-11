@@ -1,5 +1,10 @@
 # Guía de ejecución manual — generación MORAL v0 y smoke E1
 
+> Corrección posterior: el launcher actual envuelve el núcleo MORAL con
+> `MoralTrainingOnlyTrainer` para evitar construir un loader val real cuando
+> `val=False`. No basta con anular validate/final_eval en el arranque de8.4.163.
+> El núcleo y pérdida MORAL se mantienen intactos; ver b1_r2_experiments.md.
+
 > **Referencia histórica para la computadora de investigación.** No ejecutar sus
 > comandos de generación en el checkout GPU: `config.yaml`, manifiestos y datos
 > no se distribuyen con el código. Para B1-r2/E5/E6/E7 seguir

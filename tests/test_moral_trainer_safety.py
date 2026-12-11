@@ -6,6 +6,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 import yaml
+import numpy as np
 from PIL import Image
 from ultralytics.utils import DEFAULT_CFG
 
@@ -13,9 +14,101 @@ from ultralytics.models.yolo.detect.train import DetectionTrainer
 
 from src.moral.trainer import MoralDetectionModel, MoralDetectionTrainer, ProjectCacheYOLODataset
 from src.run_phase5_experiment import _assert_experiment_configs_shared, _assert_locked_configs, _verify_batch_effective
+from src.training_lifecycle import (
+    MoralTrainingOnlyTrainer, DisabledValidationLoader, DisabledDetectionValidator,
+)
 
 
 class MoralTrainerSafetyTests(unittest.TestCase):
+    def test_disabled_loader_is_metadata_only_and_cannot_be_iterated(self):
+        trainer = object.__new__(MoralTrainingOnlyTrainer)
+        trainer.args = SimpleNamespace(val=False)
+        with patch.object(MoralDetectionTrainer, 'get_dataloader', side_effect=AssertionError('base loader called')), \
+             patch.object(MoralDetectionTrainer, 'build_dataset', side_effect=AssertionError('dataset read')):
+            loader = trainer.get_dataloader('must-not-open', batch_size=16, mode='val')
+        self.assertIsInstance(loader, DisabledValidationLoader)
+        self.assertEqual(len(loader.dataset), 0)
+        self.assertEqual(loader.dataset.labels, ())
+        self.assertEqual(loader.num_workers, 0)
+        self.assertEqual(loader.batch_size, 16)
+        with self.assertRaisesRegex(RuntimeError, 'iterar'):
+            iter(loader)
+        with self.assertRaisesRegex(RuntimeError, 'muestras'):
+            loader.dataset[0]
+        loader.close()
+
+    def test_upstream_pipeline_initializes_without_building_validation_data(self):
+        # Exercise the real DetectionTrainer -> BaseTrainer pipeline, not a fake
+        # replacement of _build_train_pipeline. No images, model forward or fit.
+        trainer = object.__new__(MoralTrainingOnlyTrainer)
+        trainer.args = SimpleNamespace(**vars(DEFAULT_CFG))
+        trainer.args.val = False
+        trainer.args.imgsz = 640
+        trainer.args.weight_decay = .0005
+        trainer.batch_size = 8
+        trainer.world_size = 1
+        trainer.stride = 32
+        trainer.data = {'train':'synthetic_train', 'val':'never_open_reserved_images'}
+        class TrainDataset:
+            labels = ({'cls':np.zeros((1,1))},)
+            def __len__(self):
+                return 369
+        train_loader = SimpleNamespace(dataset=TrainDataset(), sampler=range(369), batch_size=8,
+                                       drop_last=False, num_workers=0)
+        optimizer = SimpleNamespace(param_groups=[{'param_group':'weight','weight_decay':0.}])
+        trainer.optimizer = optimizer
+        trainer.model = object()
+        head = SimpleNamespace(set_head_attr=lambda **kwargs: None)
+        with patch.object(MoralDetectionTrainer, 'get_dataloader', return_value=train_loader) as parent, \
+             patch.object(MoralDetectionTrainer, 'build_dataset', side_effect=AssertionError('dataset construction')), \
+             patch('ultralytics.models.yolo.detect.train.unwrap_model', return_value=head):
+            trainer._build_train_pipeline()
+        parent.assert_called_once_with('synthetic_train', batch_size=8, rank=-1, mode='train')
+        self.assertIs(trainer.train_loader, train_loader)
+        self.assertIs(trainer.optimizer, optimizer)
+        self.assertIsInstance(trainer.test_loader, DisabledValidationLoader)
+        self.assertEqual(len(trainer.train_loader.dataset), 369)
+        self.assertEqual(len(trainer.test_loader.dataset), 0)
+        self.assertEqual(trainer.accumulate, 8)
+        self.assertAlmostEqual(optimizer.param_groups[0]['weight_decay'], .0005)
+
+    def test_disabled_validator_keeps_metadata_but_rejects_execution(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            trainer = object.__new__(MoralTrainingOnlyTrainer)
+            trainer.args = SimpleNamespace(**vars(DEFAULT_CFG))
+            trainer.args.val = False
+            trainer.test_loader = DisabledValidationLoader(16)
+            trainer.save_dir = Path(temporary)
+            trainer.callbacks = {}
+            validator = trainer.get_validator()
+            self.assertIsInstance(validator, DisabledDetectionValidator)
+            self.assertIs(validator.dataloader, trainer.test_loader)
+            self.assertIsInstance(validator.metrics.keys, list)
+            with self.assertRaisesRegex(RuntimeError, 'ejecutar el validator'):
+                validator(trainer)
+
+    def test_adapter_preserves_moral_model_loss_and_validation_guards(self):
+        for name in ('get_model','build_dataset','validate','final_eval','set_class_weights'):
+            self.assertIs(getattr(MoralTrainingOnlyTrainer,name), getattr(MoralDetectionTrainer,name))
+        self.assertIs(MoralTrainingOnlyTrainer._build_train_pipeline, DetectionTrainer._build_train_pipeline)
+
+    def test_adapter_does_not_relax_explicit_real_validation_requirements(self):
+        trainer = object.__new__(MoralTrainingOnlyTrainer)
+        trainer.args = SimpleNamespace(val=True)
+        with patch.object(MoralDetectionTrainer, 'get_dataloader', side_effect=RuntimeError('verified human manifest required')):
+            with self.assertRaisesRegex(RuntimeError,'verified human'):
+                trainer.get_dataloader('reserved',mode='val')
+        with patch.object(MoralDetectionTrainer, 'get_validator', return_value='delegated') as parent:
+            self.assertEqual(trainer.get_validator(),'delegated')
+            parent.assert_called_once()
+
+    def test_disabled_loader_rejects_unsupported_ultralytics_version(self):
+        trainer = object.__new__(MoralTrainingOnlyTrainer)
+        trainer.args = SimpleNamespace(val=False)
+        with patch('src.training_lifecycle.ultralytics.__version__','unsupported'):
+            with self.assertRaisesRegex(RuntimeError,'8.4.163'):
+                trainer.get_dataloader('unused',mode='val')
+
     def _bare_trainer(self):
         trainer = object.__new__(MoralDetectionTrainer)
         trainer.args = SimpleNamespace(val=False)

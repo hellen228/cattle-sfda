@@ -243,6 +243,7 @@ def validate_experiment(experiment_id: str, device: str, runtime_dir: Path | Non
         if requested_device.isdigit() and int(requested_device) >= torch.cuda.device_count():
             raise RuntimeError(f"GPU CUDA {requested_device} no existe.")
     return {
+        "training_lifecycle_adapter": "src.training_lifecycle.MoralTrainingOnlyTrainer",
         "dataset_version": dataset_version, "experiment_group": selected["group"],
         "version_id": version_lock["version_id"] if version_lock else None,
         "experiment": experiment_id,
@@ -284,7 +285,7 @@ def run_experiment(experiment_id: str, device: str, runtime_dir: Path | None = N
     model = None
     from ultralytics import YOLO
 
-    from src.moral.trainer import MoralDetectionTrainer
+    from src.training_lifecycle import MoralTrainingOnlyTrainer
 
     model = YOLO(check["teacher"], task="detect")
     if dataset_version == "B1-r2":
@@ -294,7 +295,7 @@ def run_experiment(experiment_id: str, device: str, runtime_dir: Path | None = N
     # patience=0 disables Ultralytics EarlyStopping; validate=False is also
     # enforced in MoralDetectionTrainer.validate/final_eval.
     model.train(
-        trainer=MoralDetectionTrainer,
+        trainer=MoralTrainingOnlyTrainer,
         data=str(_resolve_config_path(experiment["data"], config_base)),
         moral_metadata_csv=str(metadata_csv),
         moral_images_csv=str(images_csv),

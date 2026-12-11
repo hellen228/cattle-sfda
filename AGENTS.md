@@ -110,12 +110,22 @@ site-packages. No se conserva aquí un diff verificable de ese parche temporal:
 no inventar su contenido o atribuirle cambios de la pérdida.
 
 **No sustituir el trainer por el estándar para eludir validación.** La cadena
-debe seguir siendo `YOLO.train(trainer=MoralDetectionTrainer)` →
+efectiva usa `YOLO.train(trainer=MoralTrainingOnlyTrainer)` →
+`MoralDetectionTrainer.get_model()` heredado →
 `MoralDetectionModel.init_criterion()` → `MoralV8DetectionLoss`. `get_model()`
 debe construir `MoralDetectionModel`; conservar `moral_images_csv`,
 `moral_metadata_csv`, modo, alpha/beta y w_min. La validación desactivada no
 desactiva la pérdida MORAL de entrenamiento. Ejecutar los tests de seguridad
 antes de entrenar; la receta smoke verifica también el criterio real.
+
+El usuario autorizó la capa externa `src/training_lifecycle.py` y tests para la
+construcción incondicional de `test_loader` en Ultralytics8.4.163. Con val=False
+solo se suministran metadatos vacíos: no dataset real, no workers val, no
+iteración ni ejecución del validator. Mantener intacto `src/moral/` y el pipeline
+upstream de optimizador/scheduler/acumulación. No aplicar monkeypatch al paquete.
+Actualizar código y repetir tests antes de proponer un smoke con nombre nuevo;
+la autorización de este arreglo NO autoriza reintentar smoke ni entrenamientos.
+Conservar el smoke fallido y logs, no marcar experimentos oficiales como iniciados.
 
 ### Recuperar E5/E6/E7
 

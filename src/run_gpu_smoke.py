@@ -57,7 +57,7 @@ def run_smoke(runtime_dir: Path, batch: int, device: str, name: str):
     output, check, experiment, common = smoke_inputs(runtime_dir, batch, device, name)
     import torch
     from ultralytics import YOLO
-    from src.moral.trainer import MoralDetectionTrainer
+    from src.training_lifecycle import MoralTrainingOnlyTrainer
     from src.moral.loss import MoralV8DetectionLoss
     from src.batch_safety import attach_batch_guard
 
@@ -102,7 +102,7 @@ def run_smoke(runtime_dir: Path, batch: int, device: str, name: str):
     model.add_callback("on_train_batch_end", after_batch)
     model.add_callback("on_train_end", finish)
     # No official experiment lock/config is edited or marked as started.
-    model.train(trainer=MoralDetectionTrainer, data=experiment["data"],
+    model.train(trainer=MoralTrainingOnlyTrainer, data=experiment["data"],
         moral_images_csv=experiment["enriched_pseudolabel_images_csv"],
         moral_metadata_csv=experiment["enriched_pseudolabel_audit_csv"],
         moral_weight_mode="combined", moral_alpha=experiment["alpha"], moral_beta=experiment["beta"],

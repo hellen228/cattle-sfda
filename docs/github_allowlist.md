@@ -35,7 +35,7 @@ confirmar su ubicación.
 La copia Git privada existente se actualiza archivo por archivo desde el export
 sanitizado; no reemplazar ni copiar `.git`, no inicializar otro repositorio y no
 usar sincronización con borrado. Comparar primero el estado local y preservar
-todo archivo ajeno a la allow-list. `EXPORT_ALLOWLIST.json` registra los 63
+todo archivo ajeno a la allow-list. `EXPORT_ALLOWLIST.json` registra los 64
 archivos aprobados para esta versión, además del propio registro de export.
 
 Con selección explícita `--dataset-version B1-r2 --experiment-group E5-E6-E7`,
