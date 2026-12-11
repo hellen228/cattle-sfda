@@ -14,6 +14,7 @@ from pathlib import Path
 import torch
 import yaml
 import ultralytics
+from src.training_profiles import profile, verify_version
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 RESULTS_ROOT = PROJECT_ROOT / "results"
@@ -34,13 +35,13 @@ def _read_csv(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(stream))
 
 
-def _config_paths(runtime_dir: Path | None) -> tuple[Path, Path]:
-    config_root = (runtime_dir / "configs/phase5").resolve() if runtime_dir else PROJECT_ROOT / "configs/phase5"
+def _config_paths(runtime_dir: Path | None, dataset_version: str = "B0") -> tuple[Path, Path]:
+    config_root = (runtime_dir / "configs/phase5").resolve() if runtime_dir else PROJECT_ROOT / profile(dataset_version)["configs"]
     return config_root, config_root
 
 
-def _load_experiment(experiment_id: str, runtime_dir: Path | None) -> tuple[dict, dict, Path]:
-    config_root, _ = _config_paths(runtime_dir)
+def _load_experiment(experiment_id: str, runtime_dir: Path | None, dataset_version: str = "B0") -> tuple[dict, dict, Path]:
+    config_root, _ = _config_paths(runtime_dir, dataset_version)
     exp_path = config_root / f"{experiment_id}.yaml"
     if not exp_path.is_file():
         raise FileNotFoundError(f"No existe config para {experiment_id}: {exp_path}")
@@ -82,14 +83,14 @@ def _assert_locked_configs(config_root: Path, common_path: Path, lock: dict) -> 
             raise ValueError(f"Config {experiment_id}.yaml cambió después de fijar el batch.")
 
 
-def _assert_experiment_configs_shared(config_root: Path) -> None:
+def _assert_experiment_configs_shared(config_root: Path, experiments=("E1", "E3", "E4")) -> None:
     configs = {key: yaml.safe_load((config_root / f"{key}.yaml").read_text(encoding="utf-8"))
-               for key in ("E1", "E3", "E4")}
+               for key in experiments}
     excluded = {"experiment_id", "status", "name", "run_name", "weight_mode"}
     invariant = {key: {k: v for k, v in value.items() if k not in excluded} for key, value in configs.items()}
-    if invariant["E1"] != invariant["E3"] or invariant["E1"] != invariant["E4"]:
+    if any(invariant[key] != invariant[experiments[0]] for key in experiments[1:]):
         raise ValueError("Configs runtime E1/E3/E4 no comparten inputs/hiperparámetros; se aborta.")
-    if [configs[key].get("weight_mode") for key in ("E1", "E3", "E4")] != ["uniform", "confidence", "combined"]:
+    if [configs[key].get("weight_mode") for key in experiments] != ["uniform", "confidence", "combined"]:
         raise ValueError("weight_mode de E1/E3/E4 no coincide con el protocolo.")
 
 
@@ -122,14 +123,17 @@ def _verify_batch_effective(args: dict, record: dict, expected_batch: int) -> No
 
 
 def validate_experiment(experiment_id: str, device: str, runtime_dir: Path | None = None,
-                        requested_batch: int | None = None) -> dict:
-    if experiment_id not in {"E1", "E3", "E4"}:
-        raise ValueError("Solo están preparados E1, E3 y E4.")
+                        requested_batch: int | None = None, dataset_version: str = "B0",
+                        experiment_group: str | None = None) -> dict:
+    selected = profile(dataset_version, experiment_group)
+    experiments = selected["experiments"]
+    if experiment_id not in experiments:
+        raise ValueError("El experimento no corresponde a la versión/grupo seleccionados.")
     runtime_dir = runtime_dir.expanduser().resolve(strict=True) if runtime_dir else None
-    experiment, common, common_path = _load_experiment(experiment_id, runtime_dir)
-    config_root, _ = _config_paths(runtime_dir)
+    experiment, common, common_path = _load_experiment(experiment_id, runtime_dir, dataset_version)
+    config_root, _ = _config_paths(runtime_dir, dataset_version)
     if runtime_dir:
-        _assert_experiment_configs_shared(config_root)
+        _assert_experiment_configs_shared(config_root, experiments)
     configured_batch = int(common["batch"])
     if requested_batch is not None and int(requested_batch) != configured_batch:
         raise ValueError(f"Batch solicitado ({requested_batch}) distinto al batch de config ({configured_batch}).")
@@ -137,7 +141,7 @@ def validate_experiment(experiment_id: str, device: str, runtime_dir: Path | Non
     if lock is not None:
         if int(lock.get("batch_size", -1)) != configured_batch:
             raise ValueError("Batch runtime no coincide con el lock compartido E1/E3/E4.")
-        if lock.get("experiments") != ["E1", "E3", "E4"]:
+        if lock.get("experiments") != list(experiments) or lock.get("dataset_version", "B0") != dataset_version:
             raise ValueError("El lock no cubre exactamente E1/E3/E4.")
         _assert_locked_configs(config_root, common_path, lock)
     if experiment["weight_mode"] not in {"uniform", "confidence", "combined"}:
@@ -175,16 +179,30 @@ def validate_experiment(experiment_id: str, device: str, runtime_dir: Path | Non
     }
     if len(expected_images) != 369 or actual_images != expected_images:
         raise ValueError("images.csv no coincide exactamente por ruta/hash con las 369 filas phase5_train.")
-    if len(detections) != 6878 or len({row["detection_id"] for row in detections}) != 6878:
+    if len(detections) != selected["detections"] or len({row["detection_id"] for row in detections}) != selected["detections"]:
         raise ValueError(f"pseudo_labels_audit.csv debe tener 6878 detection_id únicos; tiene {len(detections)}.")
     if {row["image_id"] for row in detections} - {row["image_id"] for row in images}:
         raise ValueError("Hay detecciones que no pertenecen a images.csv.")
     if any(row["split"] != "legacy_train" for row in detections):
         raise ValueError("Hay detecciones que no son legacy_train.")
     class_counts = Counter(row["class_name"] for row in detections)
-    if class_counts != Counter({"stand": 6842, "lying_down": 36}):
+    if class_counts != Counter(selected["classes"]):
         raise ValueError(f"Distribución de pseudoetiquetas cambió respecto a lo validado: {dict(class_counts)}")
     pseudolabel_dir = metadata_path.parent
+    version_lock = verify_version(PROJECT_ROOT, images, detections, dataset_version)
+    if version_lock and lock is not None and lock.get("version_id") != version_lock["version_id"]:
+        raise ValueError("Lock runtime no corresponde al freeze B1-r2.")
+    if dataset_version == "B1-r2":
+        from src.validate_pseudolabels import validate_results
+        fresh = validate_results(pseudolabel_dir)
+        if not fresh["valid"]:
+            raise ValueError(fresh["errors"])
+        data = yaml.safe_load(data_config.read_text())
+        paths = {str(Path(line.strip()).resolve(strict=True)) for line in Path(data["train"]).read_text().splitlines() if line.strip()}
+        if paths != set(expected_images):
+            raise ValueError("La lista de entrenamiento YAML no coincide con el allow-list.")
+        if common.get("epochs") != 150 or common.get("image_size") != 640 or common.get("seed") != 42:
+            raise ValueError("E5/E6/E7 requieren 150 épocas, imgsz640 y semilla42.")
     generation_summary = json.loads((pseudolabel_dir / "summary.json").read_text(encoding="utf-8"))
     if generation_summary.get("images_processed") != 369 or generation_summary.get("morphology_threshold_applied") is not False:
         raise ValueError("summary.json no acredita las 369 imágenes sin filtrado morfológico.")
@@ -201,7 +219,7 @@ def validate_experiment(experiment_id: str, device: str, runtime_dir: Path | Non
         if (
             report.get("valid") is True
             and report.get("images") == 369
-            and report.get("detections") == 6878
+            and report.get("detections") == selected["detections"]
             and report.get("approved_train_manifest", {}).get("valid") is True
             and report.get("moral_dataset_compatibility", {}).get("compatible") is True
         ):
@@ -225,6 +243,8 @@ def validate_experiment(experiment_id: str, device: str, runtime_dir: Path | Non
         if requested_device.isdigit() and int(requested_device) >= torch.cuda.device_count():
             raise RuntimeError(f"GPU CUDA {requested_device} no existe.")
     return {
+        "dataset_version": dataset_version, "experiment_group": selected["group"],
+        "version_id": version_lock["version_id"] if version_lock else None,
         "experiment": experiment_id,
         "weight_mode": experiment["weight_mode"],
         "teacher": str(teacher),
@@ -245,9 +265,16 @@ def validate_experiment(experiment_id: str, device: str, runtime_dir: Path | Non
 
 
 def run_experiment(experiment_id: str, device: str, runtime_dir: Path | None = None,
-                   requested_batch: int | None = None) -> None:
-    check = validate_experiment(experiment_id, device, runtime_dir, requested_batch)
-    experiment, common, common_path = _load_experiment(experiment_id, runtime_dir)
+                    requested_batch: int | None = None, dataset_version: str = "B0",
+                    experiment_group: str | None = None) -> None:
+    check = validate_experiment(experiment_id, device, runtime_dir, requested_batch, dataset_version, experiment_group)
+    experiment, common, common_path = _load_experiment(experiment_id, runtime_dir, dataset_version)
+    if dataset_version == "B1-r2":
+        if runtime_dir is None or not str(device).isdigit():
+            raise ValueError("E5/E6/E7 requieren runtime independiente y una sola GPU CUDA.")
+        audit = json.loads((runtime_dir / "batch_preflight.json").read_text())
+        if audit.get("batch_size") != check["batch_size"] or audit.get("dataset_version_id") != check["version_id"]:
+            raise ValueError("Falta auditoría prospectiva de batch para este runtime/version.")
     config_base = _path_base(runtime_dir)
     images_csv = _resolve_config_path(experiment["enriched_pseudolabel_images_csv"], config_base)
     metadata_csv = _resolve_config_path(experiment["enriched_pseudolabel_audit_csv"], config_base)
@@ -260,6 +287,9 @@ def run_experiment(experiment_id: str, device: str, runtime_dir: Path | None = N
     from src.moral.trainer import MoralDetectionTrainer
 
     model = YOLO(check["teacher"], task="detect")
+    if dataset_version == "B1-r2":
+        from src.batch_safety import attach_batch_guard
+        attach_batch_guard(model, int(common["batch"]), check["version_id"])
     augmentations = dict(common["augmentations"])
     # patience=0 disables Ultralytics EarlyStopping; validate=False is also
     # enforced in MoralDetectionTrainer.validate/final_eval.
@@ -290,6 +320,8 @@ def run_experiment(experiment_id: str, device: str, runtime_dir: Path | None = N
         project=str(Path(common["output_root"]).expanduser().resolve()),
         name=experiment["run_name"],
         device=device,
+        **common.get("optimizer_hyperparameters", {}),
+        **{key: value for key, value in common.get("loss", {}).items() if key != "cls_pw"},
         **augmentations,
     )
     run_dir = Path(model.trainer.save_dir).resolve()
@@ -314,14 +346,16 @@ def run_experiment(experiment_id: str, device: str, runtime_dir: Path | None = N
 
 
 def verify_completed_experiment(experiment_id: str, runtime_dir: Path | None = None,
-                                requested_batch: int | None = None) -> dict:
-    if experiment_id not in {"E1", "E3", "E4"}:
-        raise ValueError("Solo están preparados E1, E3 y E4.")
+                                 requested_batch: int | None = None, dataset_version: str = "B0",
+                                 experiment_group: str | None = None) -> dict:
+    selected = profile(dataset_version, experiment_group)
+    if experiment_id not in selected["experiments"]:
+        raise ValueError("Experimento/grupo incorrecto.")
     runtime_dir = runtime_dir.expanduser().resolve(strict=True) if runtime_dir else None
-    experiment, common, common_path = _load_experiment(experiment_id, runtime_dir)
-    config_root, _ = _config_paths(runtime_dir)
+    experiment, common, common_path = _load_experiment(experiment_id, runtime_dir, dataset_version)
+    config_root, _ = _config_paths(runtime_dir, dataset_version)
     if runtime_dir:
-        _assert_experiment_configs_shared(config_root)
+        _assert_experiment_configs_shared(config_root, selected["experiments"])
     batch = int(common["batch"])
     if requested_batch is not None and int(requested_batch) != batch:
         raise ValueError("Batch solicitado distinto del batch fijo del protocolo.")
@@ -343,7 +377,7 @@ def verify_completed_experiment(experiment_id: str, runtime_dir: Path | None = N
         raise ValueError("El marcador no acredita la finalización del experimento solicitado.")
     if record.get("weight_mode") != experiment["weight_mode"]:
         raise ValueError("El weight_mode registrado no coincide con la config.")
-    if record.get("images") != 369 or record.get("pseudo_detections") != 6878:
+    if record.get("images") != 369 or record.get("pseudo_detections") != selected["detections"]:
         raise ValueError("El marcador no registra los conteos aprobados.")
     if record.get("early_stopping") is not False or record.get("validation") is not False:
         raise ValueError("El marcador registra validación o early stopping activados.")
@@ -360,6 +394,19 @@ def verify_completed_experiment(experiment_id: str, runtime_dir: Path | None = N
     if args.get("name") != experiment["run_name"]:
         raise ValueError("args.yaml registra un nombre de corrida inesperado.")
     _verify_batch_effective(args, record, batch)
+    if dataset_version == "B1-r2":
+        version_id = json.loads((PROJECT_ROOT / "configs/datasets/b1_r2_version.json").read_text())["version_id"]
+        if record.get("dataset_version") != dataset_version or record.get("version_id") != version_id:
+            raise ValueError("El marcador no corresponde al dataset congelado.")
+        evidence = json.loads((run_dir / "batch_evidence.json").read_text())
+        if evidence.get("dataset_version_id") != version_id or evidence.get("status") != "completed" or evidence.get("expected_batch") != batch or len(evidence.get("epochs", {})) != int(common["epochs"]):
+            raise ValueError("Evidencia GPU de batch incompleta o inconsistente.")
+        if any(r.get("images") != 369 for r in evidence["epochs"].values()):
+            raise ValueError("Evidencia de batch no acredita todas las imágenes por época.")
+        for name in ("last.pt", "best.pt"):
+            ck = torch.load(run_dir / "weights" / name, map_location="cpu", weights_only=False)
+            if int(ck.get("train_args", {}).get("batch", -1)) != batch:
+                raise ValueError("Batch de checkpoint no coincide con batch GPU observado.")
     if lock is not None and experiment_id not in lock.get("started_experiments", []):
         raise ValueError("El lock no registra este experimento como iniciado.")
     results_rows = _read_csv(run_dir / "results.csv")
@@ -371,7 +418,9 @@ def verify_completed_experiment(experiment_id: str, runtime_dir: Path | None = N
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--experiment", choices=("E1", "E3", "E4"), required=True)
+    parser.add_argument("--experiment", choices=("E1", "E3", "E4", "E5", "E6", "E7"), required=True)
+    parser.add_argument("--dataset-version", choices=("B0", "B1-r2"), default="B0")
+    parser.add_argument("--experiment-group", choices=("E1-E3-E4", "E5-E6-E7"))
     parser.add_argument("--device", default="0", help="CUDA index or cpu; does not install dependencies.")
     parser.add_argument("--runtime-dir", type=Path, help="Usar configs remapeadas desde esta carpeta runtime.")
     parser.add_argument("--batch-size", type=int, help="Assertion: debe coincidir con el batch runtime fijado.")
@@ -379,13 +428,21 @@ def main() -> None:
     mode.add_argument("--check", action="store_true", help="Preflight only; never starts training.")
     mode.add_argument("--run", action="store_true", help="Start the selected full experiment.")
     mode.add_argument("--verify-complete", action="store_true", help="Verify a completed run without training.")
+    mode.add_argument("--audit-batch", action="store_true", help="Prospective loader/GPU host evidence only; no forward or training.")
     args = parser.parse_args()
     if args.check:
-        print(json.dumps(validate_experiment(args.experiment, args.device, args.runtime_dir, args.batch_size), indent=2, ensure_ascii=False))
+        print(json.dumps(validate_experiment(args.experiment, args.device, args.runtime_dir, args.batch_size, args.dataset_version, args.experiment_group), indent=2, ensure_ascii=False))
     elif args.run:
-        run_experiment(args.experiment, args.device, args.runtime_dir, args.batch_size)
+        run_experiment(args.experiment, args.device, args.runtime_dir, args.batch_size, args.dataset_version, args.experiment_group)
+    elif args.audit_batch:
+        if args.runtime_dir is None or args.dataset_version != "B1-r2":
+            parser.error("--audit-batch requiere --runtime-dir y --dataset-version B1-r2")
+        from src.batch_safety import audit_loader
+        check = validate_experiment(args.experiment, args.device, args.runtime_dir, args.batch_size, args.dataset_version, args.experiment_group)
+        experiment, _, _ = _load_experiment(args.experiment, args.runtime_dir, args.dataset_version)
+        print(json.dumps(audit_loader(check, experiment, args.runtime_dir), indent=2))
     else:
-        print(json.dumps(verify_completed_experiment(args.experiment, args.runtime_dir, args.batch_size), indent=2, ensure_ascii=False))
+        print(json.dumps(verify_completed_experiment(args.experiment, args.runtime_dir, args.batch_size, args.dataset_version, args.experiment_group), indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":

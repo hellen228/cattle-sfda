@@ -1,5 +1,18 @@
 # Entrenamiento remoto E1/E3/E4
 
+> **B1-r2 / E5–E6–E7:** seguir [b1_r2_experiments.md](b1_r2_experiments.md).
+> Las herramientas admiten `--dataset-version B1-r2 --experiment-group E5-E6-E7`.
+> B0 sigue siendo el default compatible; no sustituir sus conteos por los nuevos.
+> Bundle nuevo `cattle-sfda-training-bundle-b1-r2.zip`, todavía NO creado;
+> runtime y runs nuevos, con batch aprobado común y evidencia GPU real.
+> No usar B1-r1 para entrenamiento: solo se conserva como registro diagnóstico.
+>
+> El protocolo nuevo incluye una receta de smoke GPU de una época en salida
+> aislada, guard/evidencia del batch efectivo y recuperación privada de resultados.
+> El parche histórico de `val=False` queda cubierto por los overrides locales de
+> `validate()`/`final_eval()`: no reemplazar el trainer ni la pérdida MORAL y no
+> parchear Ultralytics instalado. Ver también `AGENTS.md`.
+
 Flujo portable para clonar solo `cattle-sfda` y transferir un ZIP de los datos y
 modelos estrictamente necesarios. El ZIP contiene los 369 ejemplos `legacy_train`,
 no `legacy_val`; no genera pseudoetiquetas. La compatibilidad de rutas Windows

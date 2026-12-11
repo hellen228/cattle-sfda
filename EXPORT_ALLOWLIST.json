@@ -36,6 +36,18 @@
     "docs/remote_training_guide.md",
     "docs/experimental_protocol.md",
     "docs/moral_implementation_design.md",
-    "docs/github_allowlist.md"
+    "docs/github_allowlist.md",
+    "src/training_profiles.py",
+    "src/batch_safety.py",
+    "src/evaluate_preliminary.py",
+    "AGENTS.md",
+    "configs/datasets/b1_r2_version.json",
+    "configs/datasets/dataset_b1_r2_moral.yaml",
+    "configs/phase8/common.yaml",
+    "configs/phase8/E5.yaml",
+    "configs/phase8/E6.yaml",
+    "configs/phase8/E7.yaml",
+    "docs/b1_r2_experiments.md",
+    "tests/test_training_profiles.py"
   ]
 }

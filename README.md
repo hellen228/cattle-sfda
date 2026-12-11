@@ -1,5 +1,12 @@
 # cattle-sfda
 
+> **Estado actual:** MORAL v0 está implementado en `src/moral/`, con pérdida
+> personalizada y sin balance de clases. El texto de planificación que sigue
+> se conserva como contexto histórico. Para B1-r2/E5/E6/E7 seguir `AGENTS.md` y
+> [docs/b1_r2_experiments.md](docs/b1_r2_experiments.md); B0/E1/E3/E4 mantiene
+> sus configuraciones originales. No sustituir el trainer MORAL ni aplicar
+> parches a Ultralytics para `val=False`.
+
 Código de investigación para adaptación de dominio de detectores YOLOv8 en la
 identificación de posturas bovinas con supervisión limitada. Las clases son
 `stand` y `lying_down`.

@@ -29,3 +29,22 @@ export bajo `/home/hellen/cattle-sfda-github`, fuera de ese repositorio. Ejecuta
 primero en modo comprobación y revisar el resultado; copiar solo con `--copy`.
 No ejecutar `git init`, `git add`, commit ni push hasta revisar el export y
 confirmar su ubicación.
+
+## Integración B1-r2 en el checkout existente
+
+La copia Git privada existente se actualiza archivo por archivo desde el export
+sanitizado; no reemplazar ni copiar `.git`, no inicializar otro repositorio y no
+usar sincronización con borrado. Comparar primero el estado local y preservar
+todo archivo ajeno a la allow-list. `EXPORT_ALLOWLIST.json` registra los49
+archivos aprobados para esta versión, además del propio registro de export.
+
+Con selección explícita `--dataset-version B1-r2 --experiment-group E5-E6-E7`,
+se añaden perfiles/guard de batch/evaluador, `AGENTS.md`, configuraciones phase8,
+el lock **de metadatos** `configs/datasets/b1_r2_version.json`, el dataset YAML
+portable, protocolo B1-r2 y sus tests. El lock no contiene imágenes ni cajas:
+solo identidad, hashes y metadatos. No exportar los CSV/labels/imágenes del freeze.
+
+Los archivos MORAL y configuraciones B0 coinciden con el checkout anterior y
+se conservan sin alteraciones. Las guías previas se mantienen y se amplían; las
+instrucciones de smoke GPU y val=False no autorizan entrenar automáticamente.
+Los commits y push quedan a cargo de la persona después de revisar el diff.

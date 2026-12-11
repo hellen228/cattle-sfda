@@ -1,0 +1,6 @@
+path: data/images (runtime override)
+train: results/phase5_runtime/phase5_train_images.txt
+val: results/phase5_runtime/phase5_train_images.txt
+names:
+  0: stand
+  1: lying_down

@@ -13,6 +13,12 @@ __pycache__/
 # Datos locales y bundles
 data/
 datasets/
+# Allow only protocol metadata under configs/datasets, never actual datasets.
+!configs/datasets/
+configs/datasets/*
+!configs/datasets/dataset_b_phase5_moral.yaml
+!configs/datasets/dataset_b1_r2_moral.yaml
+!configs/datasets/b1_r2_version.json
 bundles/
 bundle/
 training_bundle/

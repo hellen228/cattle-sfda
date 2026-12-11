@@ -11,7 +11,7 @@ from ultralytics.utils import DEFAULT_CFG
 
 from ultralytics.models.yolo.detect.train import DetectionTrainer
 
-from src.moral.trainer import MoralDetectionTrainer, ProjectCacheYOLODataset
+from src.moral.trainer import MoralDetectionModel, MoralDetectionTrainer, ProjectCacheYOLODataset
 from src.run_phase5_experiment import _assert_experiment_configs_shared, _assert_locked_configs, _verify_batch_effective
 
 
@@ -32,6 +32,17 @@ class MoralTrainerSafetyTests(unittest.TestCase):
     def test_val_false_returns_no_fitness_for_last_epoch(self):
         trainer = self._bare_trainer()
         self.assertEqual(trainer.validate(), ({}, None))
+
+    def test_val_false_does_not_replace_the_custom_loss_factory(self):
+        trainer = self._bare_trainer()
+        sentinel = object()
+        with patch('src.moral.trainer.validate_supported_model'), \
+             patch('src.moral.trainer.MoralV8DetectionLoss', return_value=sentinel) as factory:
+            trainer.validate()
+            trainer.final_eval()
+            model = object.__new__(MoralDetectionModel)
+            self.assertIs(model.init_criterion(), sentinel)
+            factory.assert_called_once_with(model)
         self.assertEqual(trainer.metrics, {})
 
     def test_real_validation_is_rejected_without_manifest(self):

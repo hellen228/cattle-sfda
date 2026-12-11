@@ -11,6 +11,7 @@ import shutil
 from pathlib import Path
 
 import yaml
+from src.training_profiles import profile
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 ALLOWLIST = (
@@ -28,6 +29,12 @@ ALLOWLIST = (
     "configs/datasets/dataset_b_phase5_moral.yaml",
     "docs/remote_training_guide.md", "docs/experimental_protocol.md",
     "docs/moral_implementation_design.md", "docs/github_allowlist.md",
+    "src/training_profiles.py", "src/batch_safety.py", "src/evaluate_preliminary.py",
+)
+EXTENDED_ALLOWLIST = (
+    "AGENTS.md", "configs/datasets/b1_r2_version.json", "configs/datasets/dataset_b1_r2_moral.yaml",
+    "configs/phase8/common.yaml", "configs/phase8/E5.yaml", "configs/phase8/E6.yaml", "configs/phase8/E7.yaml",
+    "docs/b1_r2_experiments.md", "tests/test_training_profiles.py",
 )
 PRIVATE_ROOTS = ("<LOCAL_WORKSPACE>", "C:\\Users\\")
 
@@ -51,35 +58,39 @@ def _portable_config(rel: str, destination: Path) -> None:
     config = yaml.safe_load(source.read_text(encoding="utf-8"))
     if rel.endswith("common.yaml"):
         config["initialization"]["checkpoint"] = "models/teacher.pt (replaced by extracted bundle path)"
-        config["output_root"] = "results/phase5_runs"
-    elif rel.endswith(("E1.yaml", "E3.yaml", "E4.yaml")):
+        config["output_root"] = "results/phase8_runs" if "/phase8/" in rel else "results/phase5_runs"
+    elif rel.endswith(("E1.yaml", "E3.yaml", "E4.yaml", "E5.yaml", "E6.yaml", "E7.yaml")):
         config["initialization"] = "models/teacher.pt (replaced by extracted bundle path)"
-        config["data"] = "configs/datasets/dataset_b_phase5_moral.yaml (runtime override)"
-    elif rel.endswith("dataset_b_phase5_moral.yaml"):
+        config["data"] = ("configs/datasets/dataset_b1_r2_moral.yaml" if "/phase8/" in rel else "configs/datasets/dataset_b_phase5_moral.yaml") + " (runtime override)"
+    elif rel.endswith(("dataset_b_phase5_moral.yaml", "dataset_b1_r2_moral.yaml")):
         config["path"] = "data/images (runtime override)"
         config["train"] = "results/phase5_runtime/phase5_train_images.txt"
         config["val"] = "results/phase5_runtime/phase5_train_images.txt"
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(yaml.safe_dump(config, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    destination.write_text(_portable_text(yaml.safe_dump(config, sort_keys=False, allow_unicode=True)), encoding="utf-8")
 
 
-def export_directory(destination: Path, *, copy: bool = False) -> dict:
+def export_directory(destination: Path, *, copy: bool = False, dataset_version: str = "B0",
+                     experiment_group: str | None = None) -> dict:
+    selected = profile(dataset_version, experiment_group)
+    allowlist = ALLOWLIST + (EXTENDED_ALLOWLIST if dataset_version == "B1-r2" else ())
     destination = destination.expanduser().absolute()
     if destination.exists():
         raise FileExistsError(f"No se sobrescribe export existente: {destination}")
     git_root = _git_root(PROJECT_ROOT)
     if git_root and (destination == git_root or git_root in destination.parents):
         raise ValueError(f"El destino debe estar fuera del repositorio padre {git_root}.")
-    missing = [rel for rel in ALLOWLIST if not (PROJECT_ROOT / rel).is_file()]
+    missing = [rel for rel in allowlist if not (PROJECT_ROOT / rel).is_file()]
     if missing:
         raise FileNotFoundError(f"Archivos autorizados ausentes: {missing}")
     if not copy:
         return {"status": "ready", "destination": str(destination), "git_parent": str(git_root) if git_root else None,
-                "files": len(ALLOWLIST), "would_copy": True, "initialized_git": False}
+                "files": len(allowlist), "dataset_version":dataset_version, "experiment_group":selected["group"],
+                "would_copy": True, "initialized_git": False}
     destination.mkdir(parents=True)
-    for rel in ALLOWLIST:
+    for rel in allowlist:
         source, target = PROJECT_ROOT / rel, destination / rel
-        if rel.startswith("configs/"):
+        if rel.startswith("configs/") and source.suffix == ".yaml":
             _portable_config(rel, target)
         elif source.suffix.lower() in {".md", ".txt", ".py", ".gitignore"} or source.name == "requirements.txt":
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -87,9 +98,10 @@ def export_directory(destination: Path, *, copy: bool = False) -> dict:
         else:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
-    report = {"status": "copied", "destination": str(destination), "files": len(ALLOWLIST),
+    report = {"status": "copied", "destination": str(destination), "files": len(allowlist),
+              "dataset_version":dataset_version, "experiment_group":selected["group"],
               "initialized_git": False, "git_operations": False}
-    (destination / "EXPORT_ALLOWLIST.json").write_text(json.dumps({"files": list(ALLOWLIST)}, indent=2) + "\n", encoding="utf-8")
+    (destination / "EXPORT_ALLOWLIST.json").write_text(json.dumps({"files": list(allowlist)}, indent=2) + "\n", encoding="utf-8")
     return report
 
 
@@ -99,8 +111,11 @@ def main() -> None:
     mode.add_argument("--check", action="store_true", help="Validar allow-list y destino; no copia.")
     mode.add_argument("--copy", action="store_true", help="Copiar los archivos allow-listed.")
     parser.add_argument("--destination", type=Path, required=True)
+    parser.add_argument("--dataset-version", choices=("B0", "B1-r2"), default="B0")
+    parser.add_argument("--experiment-group", choices=("E1-E3-E4", "E5-E6-E7"))
     args = parser.parse_args()
-    print(json.dumps(export_directory(args.destination, copy=args.copy), indent=2, ensure_ascii=False))
+    print(json.dumps(export_directory(args.destination, copy=args.copy, dataset_version=args.dataset_version,
+                                     experiment_group=args.experiment_group), indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":

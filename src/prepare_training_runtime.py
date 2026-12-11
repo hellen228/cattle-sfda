@@ -14,6 +14,7 @@ from typing import Any
 import yaml
 
 from src.prepare_training_bundle import verify_extracted_bundle
+from src.training_profiles import profile, verify_version
 
 EXPERIMENTS = ("E1", "E3", "E4")
 EXPECTED_IMAGE_COUNT = 369
@@ -44,39 +45,53 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _verify_bundle_semantics(bundle_root: Path) -> dict[str, Any]:
+def _verify_bundle_semantics(bundle_root: Path, dataset_version: str = "B0",
+                             experiment_group: str | None = None, project_root: Path | None = None) -> dict[str, Any]:
     verified = verify_extracted_bundle(bundle_root)
+    selected = profile(dataset_version, experiment_group)
+    if verified["dataset_version"] != dataset_version:
+        raise ValueError("El bundle no corresponde a la versión solicitada.")
+    detection_count = EXPECTED_DETECTION_COUNT if dataset_version == "B0" else selected["detections"]
+    expected_classes = EXPECTED_CLASSES if dataset_version == "B0" else selected["classes"]
     root = bundle_root.resolve(strict=True)
     train_fields, train = _read_csv(root / "manifests/phase5_train.csv")
     image_fields, images = _read_csv(root / "pseudolabels/images.csv")
     audit_fields, detections = _read_csv(root / "pseudolabels/pseudo_labels_audit.csv")
     del train_fields, image_fields, audit_fields
     if (len(train) != EXPECTED_IMAGE_COUNT or len(images) != EXPECTED_IMAGE_COUNT
-            or len(detections) != EXPECTED_DETECTION_COUNT):
+            or len(detections) != detection_count):
         raise ValueError(f"El bundle no contiene {EXPECTED_IMAGE_COUNT} imágenes y {EXPECTED_DETECTION_COUNT} detecciones.")
     if any(row.get("split") != "legacy_train" for row in train + images + detections):
         raise ValueError("El bundle incluye filas de split distinto a legacy_train.")
     if (len({row["image_id"] for row in images}) != EXPECTED_IMAGE_COUNT
-            or len({row["detection_id"] for row in detections}) != EXPECTED_DETECTION_COUNT):
+            or len({row["detection_id"] for row in detections}) != detection_count):
         raise ValueError("IDs de imágenes/detecciones no únicos.")
     counts: dict[str, int] = {}
     for row in detections:
         counts[row["class_name"]] = counts.get(row["class_name"], 0) + 1
-    if counts != EXPECTED_CLASSES:
+    if counts != expected_classes:
         raise ValueError(f"Clases no aprobadas: {counts}")
     allowed_names = {row["image_name"] for row in train}
     image_names = {Path(row["source_image"]).name for row in images}
     if allowed_names != image_names or len(allowed_names) != EXPECTED_IMAGE_COUNT:
         raise ValueError("El bundle incluye imágenes fuera de la allow-list aprobada.")
+    for row in images + detections:
+        relative = PurePosixPath(row["label_path"])
+        if relative.is_absolute() or ".." in relative.parts or relative.parts[0] != "labels":
+            raise ValueError("Ruta de etiqueta fuera del bundle autorizado.")
     summary = json.loads((root / "pseudolabels/summary.json").read_text(encoding="utf-8"))
     report = json.loads((root / "pseudolabels/validation_retry.json").read_text(encoding="utf-8"))
-    if (summary.get("images_processed") != EXPECTED_IMAGE_COUNT or summary.get("detections") != EXPECTED_DETECTION_COUNT
+    if (summary.get("images_processed") != EXPECTED_IMAGE_COUNT or summary.get("detections") != detection_count
             or summary.get("morphology_threshold_applied") is not False):
         raise ValueError("summary.json no pasa validación de conteos/filtrado.")
     if not (report.get("valid") is True and report.get("images") == EXPECTED_IMAGE_COUNT
-            and report.get("detections") == EXPECTED_DETECTION_COUNT
+            and report.get("detections") == detection_count
             and report.get("moral_dataset_compatibility", {}).get("compatible") is True):
         raise ValueError("validation_retry.json no es un informe MORAL válido.")
+    if dataset_version == "B1-r2":
+        version = verify_version(project_root, images, detections, dataset_version)
+        if version["version_id"] != verified["version_id"]:
+            raise ValueError("Bundle no corresponde al freeze aprobado del repositorio.")
     return {**verified, "class_counts": counts, "train_rows": train, "image_fields": _read_csv(root / "pseudolabels/images.csv")[0],
             "image_rows": images, "audit_fields": _read_csv(root / "pseudolabels/pseudo_labels_audit.csv")[0],
             "audit_rows": detections, "train_fields": _read_csv(root / "manifests/phase5_train.csv")[0],
@@ -108,13 +123,18 @@ def _check_moral_dataset(runtime_root: Path, images_csv: Path, audit_csv: Path, 
 
 
 def prepare_runtime(project_root: Path, bundle_root: Path, *, runtime_dir: Path | None = None,
-                    batch_size: int = 16, check_only: bool = False) -> dict[str, Any]:
+                    batch_size: int = 16, check_only: bool = False,
+                    dataset_version: str = "B0", experiment_group: str | None = None) -> dict[str, Any]:
     project_root = project_root.expanduser().resolve(strict=True)
     bundle_root = bundle_root.expanduser().resolve(strict=True)
     if batch_size < 1:
         raise ValueError("batch_size debe ser >= 1.")
-    verified = _verify_bundle_semantics(bundle_root)
-    runtime_root = runtime_dir or (project_root / "results/phase5_runtime")
+    selected = profile(dataset_version, experiment_group)
+    experiments = selected["experiments"]
+    detection_count = EXPECTED_DETECTION_COUNT if dataset_version == "B0" else selected["detections"]
+    expected_classes = EXPECTED_CLASSES if dataset_version == "B0" else selected["classes"]
+    verified = _verify_bundle_semantics(bundle_root, dataset_version, experiment_group, project_root)
+    runtime_root = runtime_dir or (project_root / selected["runtime"])
     if not runtime_root.is_absolute():
         runtime_root = project_root / runtime_root
     runtime_root = runtime_root.absolute()
@@ -127,7 +147,7 @@ def prepare_runtime(project_root: Path, bundle_root: Path, *, runtime_dir: Path 
     output_pseudo = runtime_root / "pseudolabels"
     output_configs = runtime_root / "configs/phase5"
     output_datasets = runtime_root / "configs/datasets"
-    output_root = project_root / "results/phase5_runs"
+    output_root = project_root / selected["runs"]
     images_csv = output_pseudo / "images.csv"
     audit_csv = output_pseudo / "pseudo_labels_audit.csv"
     train_manifest = runtime_root / "phase5_train.csv"
@@ -144,7 +164,8 @@ def prepare_runtime(project_root: Path, bundle_root: Path, *, runtime_dir: Path 
     if check_only:
         return {"status": "ready", "project_root": str(project_root), "bundle_root": str(bundle_root),
                 "runtime_root": str(runtime_root), "batch_size": batch_size, "would_write": False,
-        "images": EXPECTED_IMAGE_COUNT, "detections": EXPECTED_DETECTION_COUNT, "teacher_sha256": verified["teacher_sha256"]}
+        "dataset_version": dataset_version, "experiment_group": selected["group"],
+        "images": EXPECTED_IMAGE_COUNT, "detections": detection_count, "teacher_sha256": verified["teacher_sha256"]}
 
     output_pseudo.mkdir(parents=True)
     (output_pseudo / "labels").mkdir()
@@ -189,17 +210,17 @@ def prepare_runtime(project_root: Path, bundle_root: Path, *, runtime_dir: Path 
         "val": str(train_list.resolve()), "names": {0: "stand", 1: "lying_down"},
     }, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
-    common_source = yaml.safe_load((project_root / "configs/phase5/common.yaml").read_text(encoding="utf-8"))
+    common_source = yaml.safe_load((project_root / selected["configs"] / "common.yaml").read_text(encoding="utf-8"))
     common_source["initialization"]["checkpoint"] = str(teacher)
     common_source["batch"] = int(batch_size)
     common_source["output_root"] = str(output_root.resolve())
     common_source["runtime"] = {
         "bundle_root": str(bundle_root), "batch_size": int(batch_size),
-        "experiments": list(EXPERIMENTS), "lock_file": str((runtime_root / "experiment_lock.json").resolve()),
+        "experiments": list(experiments), "lock_file": str((runtime_root / "experiment_lock.json").resolve()),
     }
     (output_configs / "common.yaml").write_text(yaml.safe_dump(common_source, sort_keys=False, allow_unicode=True), encoding="utf-8")
-    for experiment_id in EXPERIMENTS:
-        experiment = yaml.safe_load((project_root / f"configs/phase5/{experiment_id}.yaml").read_text(encoding="utf-8"))
+    for experiment_id in experiments:
+        experiment = yaml.safe_load((project_root / selected["configs"] / f"{experiment_id}.yaml").read_text(encoding="utf-8"))
         experiment["initialization"] = str(teacher)
         experiment["data"] = str(data_yaml.resolve())
         experiment["train_manifest"] = str(train_manifest.resolve())
@@ -209,21 +230,22 @@ def prepare_runtime(project_root: Path, bundle_root: Path, *, runtime_dir: Path 
         (output_configs / f"{experiment_id}.yaml").write_text(yaml.safe_dump(experiment, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
     lock = {
-        "schema": "phase5-e1-e3-e4-batch-lock-v1", "batch_size": int(batch_size),
-        "experiments": list(EXPERIMENTS), "started_experiments": [],
+        "schema": "phase5-e1-e3-e4-batch-lock-v1" if dataset_version == "B0" else "training-dataset-group-batch-lock-v2", "batch_size": int(batch_size),
+        "dataset_version": dataset_version, "experiment_group": selected["group"], "version_id": verified["version_id"],
+        "experiments": list(experiments), "started_experiments": [],
         "teacher_sha256": verified["teacher_sha256"], "bundle_manifest_sha256": _sha256(bundle_root / "integrity_manifest.json"),
         "protocol_version": common_source["protocol_version"],
         "common_config_sha256": _sha256(output_configs / "common.yaml"),
-        "experiment_config_sha256": {key: _sha256(output_configs / f"{key}.yaml") for key in EXPERIMENTS},
+        "experiment_config_sha256": {key: _sha256(output_configs / f"{key}.yaml") for key in experiments},
     }
     (runtime_root / "experiment_lock.json").write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
     moral_check = _check_moral_dataset(runtime_root, images_csv, audit_csv, train_list, batch_size)
-    preflight = {"status": "ready", "images": EXPECTED_IMAGE_COUNT, "detections": EXPECTED_DETECTION_COUNT, "class_counts": EXPECTED_CLASSES,
+    preflight = {"status": "ready", "images": EXPECTED_IMAGE_COUNT, "detections": detection_count, "class_counts": expected_classes,
                  "teacher_sha256": verified["teacher_sha256"], "batch_size": batch_size,
                  "moral_dataset": moral_check, "bundle_integrity": "verified"}
     (runtime_root / "preflight.json").write_text(json.dumps(preflight, indent=2) + "\n", encoding="utf-8")
     return {"status": "ready", "runtime_root": str(runtime_root), "teacher": str(teacher),
-            "images": EXPECTED_IMAGE_COUNT, "detections": EXPECTED_DETECTION_COUNT,
+             "images": EXPECTED_IMAGE_COUNT, "detections": detection_count,
             "batch_size": batch_size, "moral_dataset": moral_check}
 
 
@@ -234,9 +256,12 @@ def main() -> None:
     parser.add_argument("--runtime-dir", type=Path)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--check-only", action="store_true", help="Verify inputs without writing runtime files.")
+    parser.add_argument("--dataset-version", choices=("B0", "B1-r2"), default="B0")
+    parser.add_argument("--experiment-group", choices=("E1-E3-E4", "E5-E6-E7"))
     args = parser.parse_args()
     result = prepare_runtime(args.project_root, args.bundle_root, runtime_dir=args.runtime_dir,
-                             batch_size=args.batch_size, check_only=args.check_only)
+                             batch_size=args.batch_size, check_only=args.check_only,
+                             dataset_version=args.dataset_version, experiment_group=args.experiment_group)
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 

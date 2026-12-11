@@ -17,6 +17,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 import yaml
+from src.training_profiles import profile, verify_version
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_NAME = "cattle-sfda-training-bundle.zip"
@@ -72,11 +73,15 @@ def _zip_json_bytes(value: Any) -> bytes:
     return (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
 
-def _approved_paths(project_root: Path, teacher_override: Path | None = None) -> dict[str, Any]:
+def _approved_paths(project_root: Path, teacher_override: Path | None = None,
+                    dataset_version: str = "B0", experiment_group: str | None = None) -> dict[str, Any]:
     project_root = project_root.expanduser().resolve(strict=True)
-    pseudolabel_root = project_root / "results/pseudolabels_moral_v0_full"
-    train_path = project_root / "manifests/phase5_train.csv"
-    inventory_path = project_root / "manifests/dataset_inventory.csv"
+    selected = profile(dataset_version, experiment_group)
+    expected_detections = selected["detections"]
+    pseudolabel_root = project_root / selected["pseudo"]
+    train_path = project_root / selected["train"]
+    inventory_path = project_root / ("manifests/dataset_inventory.csv" if dataset_version == "B0"
+                                    else "results/phase7_dataset_b1_revision2/manifests/b1_inventory.csv")
     development_path = project_root / "manifests/phase5_development.csv"
     images_csv = pseudolabel_root / "images.csv"
     audit_csv = pseudolabel_root / "pseudo_labels_audit.csv"
@@ -99,14 +104,16 @@ def _approved_paths(project_root: Path, teacher_override: Path | None = None) ->
     image_fields, image_rows = _read_csv(images_csv)
     audit_fields, audit_rows = _read_csv(audit_csv)
     inventory_fields, inventory_rows = _read_csv(inventory_path)
+    if dataset_version == "B1-r2":
+        inventory_rows = [dict(r, image_name=Path(r["image_path"]).name, source_set="dataset_b_raw") for r in inventory_rows]
     dev_fields, dev_rows = _read_csv(development_path)
     del inventory_fields, dev_fields
 
-    if len(train_rows) != 369 or len(image_rows) != 369 or len(audit_rows) != 6878:
+    if len(train_rows) != 369 or len(image_rows) != 369 or len(audit_rows) != expected_detections:
         raise ValueError(f"Conteos no aprobados: train={len(train_rows)}, images={len(image_rows)}, detections={len(audit_rows)}")
     if len({r["image_name"] for r in train_rows}) != 369:
         raise ValueError("El manifiesto train no contiene 369 image_name únicos.")
-    if len({r["image_id"] for r in image_rows}) != 369 or len({r["detection_id"] for r in audit_rows}) != 6878:
+    if len({r["image_id"] for r in image_rows}) != 369 or len({r["detection_id"] for r in audit_rows}) != expected_detections:
         raise ValueError("Hay image_id o detection_id vacíos/duplicados.")
     if any(row.get("split") != "legacy_train" for row in train_rows + image_rows + audit_rows):
         raise ValueError("Hay filas que no pertenecen exclusivamente a legacy_train.")
@@ -115,7 +122,7 @@ def _approved_paths(project_root: Path, teacher_override: Path | None = None) ->
     image_by_name = {Path(row["source_image"]).name: row for row in image_rows}
     if set(train_by_name) != set(image_by_name):
         raise ValueError("phase5_train.csv e images.csv no enumeran las mismas imágenes.")
-    if Counter(row["class_name"] for row in audit_rows) != Counter({"stand": 6842, "lying_down": 36}):
+    if Counter(row["class_name"] for row in audit_rows) != Counter(selected["classes"]):
         raise ValueError("La distribución de clase no coincide con lo aprobado.")
     image_ids = {row["image_id"] for row in image_rows}
     if {row["image_id"] for row in audit_rows} - image_ids:
@@ -154,6 +161,13 @@ def _approved_paths(project_root: Path, teacher_override: Path | None = None) ->
 
     dev_hashes = {row.get("image_sha256", "").lower() for row in dev_rows if row.get("image_sha256")}
     train_hashes = {row["image_sha256"].lower() for row in train_rows}
+    version_lock = verify_version(project_root, image_rows, audit_rows, dataset_version)
+    if dataset_version == "B1-r2":
+        _, reserved = _read_csv(project_root / "results/phase8_b1_r2_freeze/evaluation_exclusions.csv")
+        dev_hashes.update(r["image_sha256"] for r in reserved if r["image_sha256"])
+        dev_hashes.update(sha256_file(Path(r["source_image"])) for r in reserved
+                          if r["source_image"] and Path(r["source_image"]).is_file())
+        dev_hashes.update(r["sha256"] for r in inventory_rows if r["existing_split"] == "val")
     if train_hashes & dev_hashes:
         raise ValueError("Una imagen train coincide por SHA-256 con el manifiesto de desarrollo/evaluación.")
     test_manifest = project_root / "splits/test.csv"
@@ -165,12 +179,12 @@ def _approved_paths(project_root: Path, teacher_override: Path | None = None) ->
 
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     validation = json.loads(validation_path.read_text(encoding="utf-8"))
-    if (summary.get("images_processed") != 369 or summary.get("detections") != 6878
+    if (summary.get("images_processed") != 369 or summary.get("detections") != expected_detections
             or summary.get("source_model_sha256") != TEACHER_SHA256
             or summary.get("morphology_threshold_applied") is not False):
         raise ValueError("summary.json no corresponde a los artefactos aprobados.")
     if not (validation.get("valid") is True and validation.get("images") == 369
-            and validation.get("detections") == 6878
+            and validation.get("detections") == expected_detections
             and validation.get("approved_train_manifest", {}).get("valid") is True
             and validation.get("moral_dataset_compatibility", {}).get("compatible") is True):
         raise ValueError("validation_retry.json no es el informe aprobado/compatible.")
@@ -212,7 +226,10 @@ def _approved_paths(project_root: Path, teacher_override: Path | None = None) ->
         "pseudolabels/summary.json": summary_path,
         "pseudolabels/validation_retry.json": validation_path,
     })
+    if version_lock:
+        files["dataset_version.json"] = project_root / "configs/datasets/b1_r2_version.json"
     return {
+        "profile": selected, "version_lock": version_lock,
         "project_root": project_root,
         "pseudolabel_root": pseudolabel_root,
         "teacher": teacher,
@@ -267,6 +284,8 @@ def _portable_members(approved: dict[str, Any]) -> tuple[dict[str, bytes | Path]
         payload = json.loads(source_path.read_text(encoding="utf-8"))
         payload = _portable_json(payload, {
             str(approved["teacher"]): "models/teacher.pt",
+            str(approved["train_path"]): "manifests/phase5_train.csv",
+            str(Path(approved["train_rows"][0]["source_image"]).parent): "images",
             str(project / "manifests/phase5_train.csv"): "manifests/phase5_train.csv",
             str(project / "manifests/phase5_train_images.txt"): "manifests/phase5_train_images.txt (not bundled)",
             "<LOCAL_WORKSPACE>/AAgainPFC/DatasetB": "images",
@@ -277,8 +296,9 @@ def _portable_members(approved: dict[str, Any]) -> tuple[dict[str, bytes | Path]
     return files, {"teacher_sha256": TEACHER_SHA256, "morphology_sha256": MORPHOLOGY_SHA256}
 
 
-def inspect_bundle(project_root: Path, output: Path, teacher: Path | None = None) -> dict[str, Any]:
-    approved = _approved_paths(project_root, teacher)
+def inspect_bundle(project_root: Path, output: Path, teacher: Path | None = None,
+                   dataset_version: str = "B0", experiment_group: str | None = None) -> dict[str, Any]:
+    approved = _approved_paths(project_root, teacher, dataset_version, experiment_group)
     members, _ = _portable_members(approved)
     raw_bytes = sum((len(value) if isinstance(value, bytes) else value.stat().st_size) for value in members.values())
     # ZIP headers, transformed manifest, and deflate worst-case allowance.
@@ -292,8 +312,10 @@ def inspect_bundle(project_root: Path, output: Path, teacher: Path | None = None
     return {
         "status": "ready" if free >= estimate else "insufficient_space",
         "images": 369,
-        "detections": 6878,
-        "classes": {"stand": 6842, "lying_down": 36},
+        "dataset_version": dataset_version, "experiment_group": approved["profile"]["group"],
+        "version_id": (approved["version_lock"] or {}).get("version_id"),
+        "detections": approved["profile"]["detections"],
+        "classes": approved["profile"]["classes"],
         "members": len(members) + 1,
         "payload_bytes_uncompressed": raw_bytes,
         "estimated_zip_bytes_upper_bound": estimate,
@@ -304,12 +326,13 @@ def inspect_bundle(project_root: Path, output: Path, teacher: Path | None = None
     }
 
 
-def create_bundle(project_root: Path, output: Path, teacher: Path | None = None) -> dict[str, Any]:
+def create_bundle(project_root: Path, output: Path, teacher: Path | None = None,
+                  dataset_version: str = "B0", experiment_group: str | None = None) -> dict[str, Any]:
     output = output.expanduser().absolute()
     if output.exists():
         raise FileExistsError(f"No se sobrescribirá un bundle existente: {output}")
-    report = inspect_bundle(project_root, output, teacher)
-    approved = _approved_paths(project_root, teacher)
+    report = inspect_bundle(project_root, output, teacher, dataset_version, experiment_group)
+    approved = _approved_paths(project_root, teacher, dataset_version, experiment_group)
     members, _ = _portable_members(approved)
     entries = []
     for name, value in sorted(members.items()):
@@ -318,7 +341,9 @@ def create_bundle(project_root: Path, output: Path, teacher: Path | None = None)
         entries.append({"path": name, "size_bytes": size, "sha256": data_hash})
     integrity = {
         "format": "cattle-sfda-training-bundle-v1",
-        "counts": {"images": 369, "detections": 6878, "classes": {"stand": 6842, "lying_down": 36}},
+        "dataset_version": dataset_version, "experiment_group": approved["profile"]["group"],
+        "version_id": (approved["version_lock"] or {}).get("version_id"),
+        "counts": {"images": 369, "detections": approved["profile"]["detections"], "classes": approved["profile"]["classes"]},
         "teacher_sha256": TEACHER_SHA256,
         "files": entries,
     }
@@ -334,12 +359,18 @@ def create_bundle(project_root: Path, output: Path, teacher: Path | None = None)
     return report
 
 
-def verify_extracted_bundle(bundle_root: Path) -> dict[str, Any]:
+def verify_extracted_bundle(bundle_root: Path, dataset_version: str | None = None,
+                            experiment_group: str | None = None) -> dict[str, Any]:
     root = bundle_root.expanduser().resolve(strict=True)
     manifest_path = root / MANIFEST_NAME
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("format") != "cattle-sfda-training-bundle-v1":
         raise ValueError("Formato de bundle no reconocido.")
+    selected = profile(manifest.get("dataset_version", "B0"), experiment_group)
+    if manifest.get("experiment_group", selected["group"]) != selected["group"]:
+        raise ValueError("El grupo del bundle no coincide con la versión declarada.")
+    if dataset_version is not None and selected["dataset_version"] != dataset_version:
+        raise ValueError("Versión de bundle distinta de la solicitada.")
     expected = {entry["path"]: entry for entry in manifest.get("files", [])}
     if len(expected) != len(manifest.get("files", [])):
         raise ValueError("Hay miembros duplicados en integrity_manifest.json.")
@@ -361,7 +392,13 @@ def verify_extracted_bundle(bundle_root: Path) -> dict[str, Any]:
     teacher = root / "models/teacher.pt"
     if sha256_file(teacher) != TEACHER_SHA256 or manifest.get("teacher_sha256") != TEACHER_SHA256:
         raise ValueError("Teacher distinto del original aprobado.")
+    if selected["dataset_version"] == "B1-r2":
+        version = json.loads((root / "dataset_version.json").read_text())
+        if version["version_id"] != manifest.get("version_id"):
+            raise ValueError("Identificador de versión no coincide con el bundle.")
     return {"status": "verified", "members": len(expected), "images": manifest["counts"]["images"],
+            "dataset_version": selected["dataset_version"], "experiment_group": selected["group"],
+            "version_id": manifest.get("version_id"),
             "detections": manifest["counts"]["detections"], "teacher_sha256": TEACHER_SHA256}
 
 
@@ -372,18 +409,22 @@ def main() -> None:
     modes.add_argument("--create", action="store_true", help="Crear el ZIP explícitamente.")
     modes.add_argument("--verify-extracted", action="store_true", help="Verificar bundle extraído.")
     parser.add_argument("--project-root", type=Path, default=PROJECT_ROOT)
-    parser.add_argument("--output", type=Path, default=PROJECT_ROOT / OUTPUT_NAME)
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--teacher", type=Path, help="Override opcional de la ruta local al Teacher.")
     parser.add_argument("--bundle-root", type=Path)
+    parser.add_argument("--dataset-version", choices=("B0", "B1-r2"), default="B0")
+    parser.add_argument("--experiment-group", choices=("E1-E3-E4", "E5-E6-E7"))
     args = parser.parse_args()
+    if args.output is None:
+        args.output = args.project_root / ("cattle-sfda-training-bundle-b1-r2.zip" if args.dataset_version == "B1-r2" else OUTPUT_NAME)
     if args.verify_extracted:
         if args.bundle_root is None:
             parser.error("--verify-extracted requiere --bundle-root")
-        result = verify_extracted_bundle(args.bundle_root)
+        result = verify_extracted_bundle(args.bundle_root, args.dataset_version, args.experiment_group)
     elif args.create:
-        result = create_bundle(args.project_root, args.output, args.teacher)
+        result = create_bundle(args.project_root, args.output, args.teacher, args.dataset_version, args.experiment_group)
     else:
-        result = inspect_bundle(args.project_root, args.output, args.teacher)
+        result = inspect_bundle(args.project_root, args.output, args.teacher, args.dataset_version, args.experiment_group)
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 

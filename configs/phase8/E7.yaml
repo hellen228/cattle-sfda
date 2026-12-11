@@ -1,0 +1,18 @@
+experiment_id: E7
+status: prepared_manual_execution_requires_preflight
+name: student_b1_r2_combined_weights
+run_name: E7_b1_r2_student_combined
+training: true
+trainer: src.moral.trainer.MoralDetectionTrainer
+dataset_version: B1-r2
+experiment_group: E5-E6-E7
+initialization: models/teacher.pt (replaced by extracted bundle path)
+data: configs/datasets/dataset_b1_r2_moral.yaml (runtime override)
+train_manifest: results/phase8_b1_r2_freeze/train_manifest.csv
+enriched_pseudolabel_images_csv: results/phase8_b1_r2_freeze/pseudolabels/images.csv
+enriched_pseudolabel_audit_csv: results/phase8_b1_r2_freeze/pseudolabels/pseudo_labels_audit.csv
+weight_mode: combined
+alpha: 1.0
+beta: 1.0
+class_balance: false
+common_config: configs/phase8/common.yaml

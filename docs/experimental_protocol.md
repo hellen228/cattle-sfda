@@ -1,5 +1,15 @@
 # Protocolo experimental MORAL — Fase 5.0
 
+> **Actualización B1-r2:** esta sección histórica describe B0/E1/E3/E4 y no se
+> reemplazan sus conteos. El protocolo nuevo está en
+> [b1_r2_experiments.md](b1_r2_experiments.md): B0 → B1-r1 (diagnóstico, raw
+> completo ya no disponible) → B1-r2 (369 train, 6753/302 targets). E5/E6/E7
+> reutilizan MORAL sin cambios, con selección humana informada por clase,
+> procedencia de sustituciones no confirmada y batch histórico sin resolver.
+> Nuevos entrenamientos solo después de revisión y autorización. Las frases
+> «no ejecutado» de abajo describen el estado de redacción de la fase histórica,
+> no el estado actual de los resultados B0 conservados.
+
 **Estado:** preparación reproducible; no se han generado pseudoetiquetas completas ni se ha iniciado entrenamiento.  
 **Auditoría de origen:** `manifests/dataset_inventory.csv`, `manifests/split_audit.csv` y `manifests/split_proposal.csv`.  
 **Raíz original de datos:** `<LOCAL_WORKSPACE>/AAgainPFC` (solo lectura desde este repositorio).
