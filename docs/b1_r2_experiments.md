@@ -94,8 +94,8 @@ Calcular este último después de crearlo; todavía no existe.
 Preparar un export sanitizado fuera del repositorio (destino nuevo):
 
 ```bash
-python -m src.prepare_github_export --check --dataset-version B1-r2 --experiment-group E5-E6-E7 --destination /home/hellen/cattle-sfda-export-b1-r2
-python -m src.prepare_github_export --copy --dataset-version B1-r2 --experiment-group E5-E6-E7 --destination /home/hellen/cattle-sfda-export-b1-r2
+python -m src.prepare_github_export --check --dataset-version B1-r2 --experiment-group E5-E6-E7 --destination "$HOME/cattle-sfda-export-b1-r2"
+python -m src.prepare_github_export --copy --dataset-version B1-r2 --experiment-group E5-E6-E7 --destination "$HOME/cattle-sfda-export-b1-r2"
 ```
 
 Revisar `EXPORT_ALLOWLIST.json`. Transferir solo ese código/configuración al
@@ -105,7 +105,7 @@ GitHub. El exportador no ejecuta Git. Para actualizar un checkout local existent
 sin Git y conservando respaldos de los archivos que cambian:
 
 ```bash
-EXPORT=/home/hellen/cattle-sfda-export-b1-r2
+EXPORT="$HOME/cattle-sfda-export-b1-r2"
 CHECKOUT=/ruta/al/checkout-del-colaborador
 rsync -av --backup --suffix=.before-b1-r2 "$EXPORT/" "$CHECKOUT/"
 ```

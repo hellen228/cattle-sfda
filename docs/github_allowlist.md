@@ -24,8 +24,8 @@ para el entrenamiento desde el bundle verificado.
 
 ## Destino sugerido
 
-El repositorio Git actual detectado está en `/home/hellen/Documentos`. Preparar el
-export bajo `/home/hellen/cattle-sfda-github`, fuera de ese repositorio. Ejecutar
+Preparar el export en una carpeta nueva, por ejemplo `$HOME/cattle-sfda-export`,
+fuera del repositorio de origen y distinta del checkout privado existente. Ejecutar
 primero en modo comprobación y revisar el resultado; copiar solo con `--copy`.
 No ejecutar `git init`, `git add`, commit ni push hasta revisar el export y
 confirmar su ubicación.
@@ -35,7 +35,7 @@ confirmar su ubicación.
 La copia Git privada existente se actualiza archivo por archivo desde el export
 sanitizado; no reemplazar ni copiar `.git`, no inicializar otro repositorio y no
 usar sincronización con borrado. Comparar primero el estado local y preservar
-todo archivo ajeno a la allow-list. `EXPORT_ALLOWLIST.json` registra los49
+todo archivo ajeno a la allow-list. `EXPORT_ALLOWLIST.json` registra los 61
 archivos aprobados para esta versión, además del propio registro de export.
 
 Con selección explícita `--dataset-version B1-r2 --experiment-group E5-E6-E7`,
@@ -48,3 +48,15 @@ Los archivos MORAL y configuraciones B0 coinciden con el checkout anterior y
 se conservan sin alteraciones. Las guías previas se mantienen y se amplían; las
 instrucciones de smoke GPU y val=False no autorizan entrenar automáticamente.
 Los commits y push quedan a cargo de la persona después de revisar el diff.
+
+## Corrección posterior al merge
+
+El merge incorporó configuración/manifiestos locales. Se retiran únicamente del
+índice Git `config.yaml` y `manifests/`, manteniendo sus archivos en disco e
+ignorándolos para futuros commits. No se borra ni reescribe el historial.
+Sus versiones antiguas seguirán existiendo en los commits previos.
+
+Se revisaron y conservaron las guías históricas, E0/E2, scripts de análisis y
+tests adicionales sin datos. Ahora se enumeran explícitamente en la allow-list;
+no se incluye ningún manifiesto original, imagen, etiqueta, checkpoint o ZIP.
+E2 requiere su snapshot filtrado externo y no forma parte del bundle E5/E6/E7.

@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +17,43 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TrainingProfileTests(unittest.TestCase):
+    def test_allowlist_matches_metadata_and_excludes_local_data(self):
+        from src.prepare_github_export import ALLOWLIST, EXTENDED_ALLOWLIST
+        expected = set(ALLOWLIST + EXTENDED_ALLOWLIST)
+        actual = set(json.loads((ROOT/'EXPORT_ALLOWLIST.json').read_text())['files'])
+        self.assertEqual(actual, expected)
+        self.assertNotIn('config.yaml', expected)
+        self.assertFalse(any(p.startswith(('manifests/', 'results/', 'datasets/')) for p in expected))
+        self.assertFalse(any(Path(p).suffix in {'.pt','.zip','.jpg','.png','.csv'} for p in expected))
+
+    def test_published_configs_do_not_depend_on_investigator_paths(self):
+        for folder in ('phase5','phase8'):
+            for path in (ROOT/'configs'/folder).glob('*.yaml'):
+                values = yaml.safe_load(path.read_text())
+                checkpoint = values.get('initialization', values.get('model'))
+                if isinstance(checkpoint, dict):
+                    checkpoint = checkpoint['checkpoint']
+                self.assertFalse(Path(checkpoint).is_absolute(), str(path))
+                if 'output_root' in values:
+                    self.assertFalse(Path(values['output_root']).is_absolute())
+
+    def test_reexport_is_sanitized_and_can_export_itself_again(self):
+        from src.prepare_github_export import export_directory, _portable_text, PRIVATE_ROOTS
+        self.assertNotIn(PRIVATE_ROOTS[0], _portable_text(PRIVATE_ROOTS[0]+'/private/image.jpg'))
+        with tempfile.TemporaryDirectory() as directory:
+            first, second = Path(directory)/'first', Path(directory)/'second'
+            export_directory(first,copy=True,dataset_version='B1-r2',experiment_group='E5-E6-E7')
+            result = subprocess.run([sys.executable,'-B','-m','src.prepare_github_export','--copy',
+                '--dataset-version','B1-r2','--experiment-group','E5-E6-E7','--destination',str(second)],
+                cwd=first,text=True,capture_output=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(json.loads((first/'EXPORT_ALLOWLIST.json').read_text()),
+                             json.loads((second/'EXPORT_ALLOWLIST.json').read_text()))
+            self.assertFalse((second/'config.yaml').exists())
+            self.assertFalse((second/'manifests').exists())
+            self.assertFalse((second/'.git').exists())
+            self.assertIn('Path.home()', (second/'src/prepare_github_export.py').read_text())
+
     def test_b0_counts_remain_unchanged_and_groups_cannot_cross(self):
         self.assertEqual(profile()['detections'], 6878)
         self.assertEqual(profile('B1-r2')['detections'], 7055)

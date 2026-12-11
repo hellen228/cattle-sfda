@@ -1,11 +1,11 @@
 experiment_id: E2
-status: prepared_not_run
+status: historical_reference_requires_separate_filtered_dataset
 name: student_historical_morphology_filtered
 run_name: E2_student_historical_filtered
 training: true
 trainer: ultralytics.models.yolo.detect.train.DetectionTrainer
-initialization: /home/hellen/Documentos/AAgainPFC/runs/YOLO_Teacher_DatasetA_v2/weights/best.pt
-data: /home/hellen/Documentos/AAgainPFC/DatasetB_Student_Split/con_filtro/dataset.yaml
+initialization: models/teacher.pt (runtime or investigator override)
+data: historical-filtered-dataset/dataset.yaml (not included in training bundles)
 train_manifest: manifests/phase5_train.csv
 expected_train_images: 369
 pseudolabel_source: historical_filtered_snapshot

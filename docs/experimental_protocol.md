@@ -12,7 +12,7 @@
 
 **Estado:** preparación reproducible; no se han generado pseudoetiquetas completas ni se ha iniciado entrenamiento.  
 **Auditoría de origen:** `manifests/dataset_inventory.csv`, `manifests/split_audit.csv` y `manifests/split_proposal.csv`.  
-**Raíz original de datos:** `/home/hellen/Documentos/AAgainPFC` (solo lectura desde este repositorio).
+**Raíz original de datos:** `<LOCAL_WORKSPACE>/AAgainPFC` (solo lectura en el checkout de investigación; no necesaria en GPU con bundle).
 
 ## 1. Manifiestos preparados
 

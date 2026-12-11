@@ -48,6 +48,8 @@ ultralytics_config/
 matplotlib_config/
 
 # Configuración runtime/local; conservar configs versionadas del protocolo
+/config.yaml
+/manifests/
 *.runtime.yaml
 *.runtime.yml
 *.local.yaml

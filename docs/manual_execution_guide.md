@@ -1,5 +1,11 @@
 # Guía de ejecución manual — generación MORAL v0 y smoke E1
 
+> **Referencia histórica para la computadora de investigación.** No ejecutar sus
+> comandos de generación en el checkout GPU: `config.yaml`, manifiestos y datos
+> no se distribuyen con el código. Para B1-r2/E5/E6/E7 seguir
+> [b1_r2_experiments.md](b1_r2_experiments.md). Las rutas de ejemplo deben
+> sustituirse por las de la investigadora, nunca copiarse a la GPU remota.
+
 **Los nuevos comandos completos de la sección 9 no se han ejecutado.** La generación completa y los próximos entrenamientos quedan bajo control manual del usuario. No instalar dependencias ni borrar resultados para reintentarlos.
 
 > **Actualización de flujo de entrenamiento:** para los experimentos completos usa la sección 9 y `src.run_phase5_experiment`; los comandos antiguos de smoke de la sección 5 quedan como registro y no se deben reutilizar. El trainer local ya omite la validación forzada de Ultralytics cuando `val=false`.
@@ -23,7 +29,7 @@ El generador carga ambos modelos, escribe `images.csv`, `pseudo_labels_audit.csv
 Desde la raíz de este repositorio:
 
 ```bash
-cd /home/hellen/Documentos/cattle-sfda
+cd /ruta/al/checkout-de-investigacion
 set -euo pipefail
 
 test ! -e results/pseudolabels_moral_v0_full || {
@@ -142,7 +148,7 @@ El preflight remoto comprueba que el mount contiene exactamente los nombres y ha
 Ejecutar solo después de que el comando de generación termine con código 0. En laptop:
 
 ```bash
-cd /home/hellen/Documentos/cattle-sfda
+cd /ruta/al/checkout-de-investigacion
 set -euo pipefail
 YOLO_CONFIG_DIR="$PWD/results/ultralytics_config" \
 MPLCONFIGDIR="$PWD/results/matplotlib_config" \
@@ -170,7 +176,7 @@ La ausencia de `splits/test.csv` se reporta como warning. La comprobación exact
 
 ## 5. Smoke E1 de una época — registro histórico
 
-El smoke E1 de una época se completó previamente. Ultralytics generó una validación final aun con `val=false`; esa salida no se debe usar como evaluación. El run quedó fuera de este checkout, en `/home/hellen/Documentos/runs/detect/results/phase5_smoke/E1_uniform_one_epoch/`. No se mueve ni elimina sin autorización. Los experimentos futuros deben lanzarse únicamente con la sección 9 y el trainer actualizado.
+El smoke E1 de una época se completó previamente. Ultralytics generó una validación final aun con `val=false`; esa salida no se debe usar como evaluación. El run quedó fuera de este checkout, en `<LOCAL_WORKSPACE>/runs/detect/results/phase5_smoke/E1_uniform_one_epoch/`. No se mueve ni elimina sin autorización. Los experimentos futuros deben lanzarse únicamente con la sección 9 y el trainer actualizado.
 
 ## 6. Revisión de configs E1/E3/E4
 
@@ -203,7 +209,7 @@ Cuando ejecutes generación, envíame para revisar:
 5. `results/phase5_runtime/preflight.json` si fue ejecución remota.
 6. Salida de consola/código de salida, especialmente warnings de exclusiones.
 
-Para revisar el smoke histórico, sus `args.yaml`, logs y checkpoints están bajo `/home/hellen/Documentos/runs/detect/results/phase5_smoke/E1_uniform_one_epoch/`.
+Para revisar el smoke histórico, sus `args.yaml`, logs y checkpoints están bajo `<LOCAL_WORKSPACE>/runs/detect/results/phase5_smoke/E1_uniform_one_epoch/`.
 
 ## 9. Experimentos completos E1, E3 y E4 (ejecución manual)
 
@@ -218,7 +224,7 @@ Antes de cada corrida ejecuta el preflight correspondiente. No inicia entrenamie
 ### 9.1 Preflight de entorno y datos
 
 ```bash
-cd /home/hellen/Documentos/cattle-sfda
+cd /ruta/al/checkout-de-investigacion
 set -euo pipefail
 export YOLO_CONFIG_DIR="$PWD/results/ultralytics_config"
 export MPLCONFIGDIR="$PWD/results/matplotlib_config"
@@ -234,7 +240,7 @@ El preflight confirma Ultralytics 8.4.163, Teacher aprobado por SHA-256, CUDA se
 ### 9.2 Ejecutar E1
 
 ```bash
-cd /home/hellen/Documentos/cattle-sfda
+cd /ruta/al/checkout-de-investigacion
 set -euo pipefail
 export YOLO_CONFIG_DIR="$PWD/results/ultralytics_config"
 export MPLCONFIGDIR="$PWD/results/matplotlib_config"
@@ -245,7 +251,7 @@ export PYTHONDONTWRITEBYTECODE=1
 ### 9.3 Ejecutar E3
 
 ```bash
-cd /home/hellen/Documentos/cattle-sfda
+cd /ruta/al/checkout-de-investigacion
 set -euo pipefail
 export YOLO_CONFIG_DIR="$PWD/results/ultralytics_config"
 export MPLCONFIGDIR="$PWD/results/matplotlib_config"
@@ -256,7 +262,7 @@ export PYTHONDONTWRITEBYTECODE=1
 ### 9.4 Ejecutar E4
 
 ```bash
-cd /home/hellen/Documentos/cattle-sfda
+cd /ruta/al/checkout-de-investigacion
 set -euo pipefail
 export YOLO_CONFIG_DIR="$PWD/results/ultralytics_config"
 export MPLCONFIGDIR="$PWD/results/matplotlib_config"
@@ -271,7 +277,7 @@ En los tres bloques, cambiar `cpu` por `0` solo si el Python existente dispone d
 Después de cada corrida:
 
 ```bash
-cd /home/hellen/Documentos/cattle-sfda
+cd /ruta/al/checkout-de-investigacion
 set -euo pipefail
 export YOLO_CONFIG_DIR="$PWD/results/ultralytics_config"
 export MPLCONFIGDIR="$PWD/results/matplotlib_config"

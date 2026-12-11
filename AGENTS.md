@@ -8,6 +8,13 @@ No copiar datasets, checkpoints, ZIP, entornos, secretos ni resultados de los
 directorios de investigación. No ejecutar commit/push ni entrenamientos sin
 autorización nueva. Se permiten comprobaciones Git de solo lectura.
 
+Tras el merge, el usuario autorizó corregir la portabilidad y retirar del índice
+Git `config.yaml` y `manifests/` conservándolos en disco. La limpieza queda
+preparada para un commit correctivo manual: no ejecutar commit/push ni reescribir
+historial. No volver a añadir esos archivos ignorados. Las guías/scripts/tests
+históricos revisados permanecen en la allow-list; no ejecutarlos en remoto sin
+los datos externos necesarios. El entrenamiento remoto usa solo el bundle/runtime.
+
 El flujo activo es E5/E6/E7; las secciones originales E1/E3/E4 que siguen son
 referencia B0 y no deben eliminarse ni cambiar sus conteos.
 

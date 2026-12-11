@@ -85,25 +85,25 @@ cruce SHA-256 con el manifiesto de desarrollo/test.
 
 ## 3. Export de GitHub aislado del repositorio padre
 
-El repositorio Git actual está en `/home/hellen/Documentos`; no copiar el
-checkout completo ni inicializar un repo dentro de ese padre. La allow-list está
+El checkout de investigación puede estar dentro de un repositorio padre; no
+copiarlo completo ni reemplazar el `.git` del checkout remoto. La allow-list está
 en `docs/github_allowlist.md` y en `src/prepare_github_export.py`. El exportador
 no copia `.git`, rutas privadas, datasets, resultados, manifiestos históricos,
 entornos, bundles ni `config.yaml`; sanitiza YAML/documentación local.
 
-Destino sugerido: `/home/hellen/cattle-sfda-github` (afuera de
-`/home/hellen/Documentos`). Revisar primero sin copia:
+Usar un destino nuevo para el export, fuera del repositorio de origen y distinto
+del checkout privado existente. Revisar primero sin copia:
 
 ```bash
 python3 -m src.prepare_github_export --check \
-  --destination /home/hellen/cattle-sfda-github
+  --destination "$HOME/cattle-sfda-export-b0"
 ```
 
 Copiar únicamente al autorizarlo:
 
 ```bash
 python3 -m src.prepare_github_export --copy \
-  --destination /home/hellen/cattle-sfda-github
+  --destination "$HOME/cattle-sfda-export-b0"
 ```
 
 Estos comandos no ejecutan Git. No hacer `git init`, `git add`, commit ni push

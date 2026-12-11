@@ -30,13 +30,23 @@ ALLOWLIST = (
     "docs/remote_training_guide.md", "docs/experimental_protocol.md",
     "docs/moral_implementation_design.md", "docs/github_allowlist.md",
     "src/training_profiles.py", "src/batch_safety.py", "src/evaluate_preliminary.py",
+    # Reviewed, data-free historical documentation, analysis code and unit tests.
+    "configs/phase5/E0.yaml", "configs/phase5/E2.yaml",
+    "docs/manual_execution_guide.md", "docs/preliminary_evaluation.md",
+    "src/audit_class_imbalance.py", "src/plot_preliminary.py",
+    "tests/test_audit_utils.py", "tests/test_evaluate_preliminary.py",
+    "tests/test_generate_pseudolabels.py", "tests/test_prepare_generation_runtime.py",
+    "tests/.gitkeep", "splits/.gitkeep",
 )
 EXTENDED_ALLOWLIST = (
     "AGENTS.md", "configs/datasets/b1_r2_version.json", "configs/datasets/dataset_b1_r2_moral.yaml",
     "configs/phase8/common.yaml", "configs/phase8/E5.yaml", "configs/phase8/E6.yaml", "configs/phase8/E7.yaml",
     "docs/b1_r2_experiments.md", "tests/test_training_profiles.py",
 )
-PRIVATE_ROOTS = ("/home/hellen/Documentos", "C:\\Users\\")
+# Derive roots on the export host; do not bake the investigator's home into code.
+# Literal local paths in the source of this function must not get rewritten into
+# a non-functional sanitizer when exporting the exporter itself.
+PRIVATE_ROOTS = tuple(dict.fromkeys((str(PROJECT_ROOT.parent), str(Path.home()), "C:\\Users\\")))
 
 
 def _git_root(path: Path) -> Path | None:
@@ -59,13 +69,19 @@ def _portable_config(rel: str, destination: Path) -> None:
     if rel.endswith("common.yaml"):
         config["initialization"]["checkpoint"] = "models/teacher.pt (replaced by extracted bundle path)"
         config["output_root"] = "results/phase8_runs" if "/phase8/" in rel else "results/phase5_runs"
+    elif rel.endswith("E0.yaml"):
+        config["model"] = "models/teacher.pt (runtime or investigator override)"
+    elif rel.endswith("E2.yaml"):
+        config["initialization"] = "models/teacher.pt (runtime or investigator override)"
+        config["data"] = "historical-filtered-dataset/dataset.yaml (not included in training bundles)"
     elif rel.endswith(("E1.yaml", "E3.yaml", "E4.yaml", "E5.yaml", "E6.yaml", "E7.yaml")):
         config["initialization"] = "models/teacher.pt (replaced by extracted bundle path)"
         config["data"] = ("configs/datasets/dataset_b1_r2_moral.yaml" if "/phase8/" in rel else "configs/datasets/dataset_b_phase5_moral.yaml") + " (runtime override)"
     elif rel.endswith(("dataset_b_phase5_moral.yaml", "dataset_b1_r2_moral.yaml")):
         config["path"] = "data/images (runtime override)"
-        config["train"] = "results/phase5_runtime/phase5_train_images.txt"
-        config["val"] = "results/phase5_runtime/phase5_train_images.txt"
+        runtime = "results/phase8_runtime_b1_r2" if "dataset_b1_r2" in rel else "results/phase5_runtime"
+        config["train"] = f"{runtime}/phase5_train_images.txt"
+        config["val"] = config["train"]
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(_portable_text(yaml.safe_dump(config, sort_keys=False, allow_unicode=True)), encoding="utf-8")
 

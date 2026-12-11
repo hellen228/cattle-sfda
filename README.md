@@ -1,5 +1,25 @@
 # cattle-sfda
 
+## Entrenar en otra computadora
+
+Este checkout contiene código y configuración portable, no datos ni checkpoints.
+Para E5/E6/E7 se necesita **GPU NVIDIA compatible con CUDA**, entorno GPU aprobado
+y el bundle privado `cattle-sfda-training-bundle-b1-r2.zip`. No se sustituye GPU
+por CPU silenciosamente. Una computadora sin GPU compatible requiere acordar
+otra opción antes de entrenar.
+
+Seguir [docs/b1_r2_experiments.md](docs/b1_r2_experiments.md): verificar el bundle,
+preparar un runtime B1-r2 con rutas locales, comprobar los tres experimentos,
+auditar el batch, realizar el smoke solo con autorización y ejecutar los runs
+secuencialmente. **No editar las configs para copiar las rutas de la investigadora.**
+El runtime usa directamente el bundle y no requiere AAgainPFC, `config.yaml`
+ni los manifiestos de investigación.
+
+`config.yaml` y `manifests/` se conservan solo como archivos locales ignorados
+cuando existen. No deben añadirse a Git. Las guías históricas y herramientas de
+análisis se preservan como referencia; sus pasos de generación/evaluación local
+requieren datos externos y no forman parte del entrenamiento remoto.
+
 > **Estado actual:** MORAL v0 está implementado en `src/moral/`, con pérdida
 > personalizada y sin balance de clases. El texto de planificación que sigue
 > se conserva como contexto histórico. Para B1-r2/E5/E6/E7 seguir `AGENTS.md` y
@@ -47,7 +67,7 @@ pérdida en este repositorio.
 ## Relación con el proyecto original
 
 Los datos, anotaciones, modelos, auditorías y resultados originales permanecen
-en `/home/hellen/Documentos/AAgainPFC`; este repositorio solo los referencia en
+en `<LOCAL_WORKSPACE>/AAgainPFC`; el checkout de investigación los referencia en
 `config.yaml`, no los copia ni modifica. Las rutas configuradas son las rutas
 locales verificadas el 2026-11-22 y deben actualizarse de forma explícita en
 una máquina remota. No se crean enlaces simbólicos.
@@ -89,8 +109,9 @@ lo permitan y no atribuir significancia estadística a una sola corrida.
    almacenamiento persistente remoto.
 
 No se ejecutaron entrenamientos ni se instalaron dependencias al crear esta
-estructura. El directorio está dentro del repositorio Git padre
-`/home/hellen/Documentos` y deliberadamente no contiene un `.git` propio.
+estructura inicial de investigación. Ese checkout estaba dentro de un repositorio
+padre. Este checkout privado tiene su propio historial y `.git`, que nunca se
+reemplaza al integrar un export.
 
 ## Auditoría de datos (Fase 2)
 

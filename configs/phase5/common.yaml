@@ -2,7 +2,7 @@ protocol_version: phase5.0
 status: prepared_not_run
 device: "0"
 initialization:
-  checkpoint: /home/hellen/Documentos/AAgainPFC/runs/YOLO_Teacher_DatasetA_v2/weights/best.pt
+  checkpoint: models/teacher.pt (replaced by extracted bundle path)
   sha256: 8b23f0f677f9eea3421e4f1c25ccf9732e49b1cf91424c1bec8cefae5efb74b2
   class_count: 2
   architecture: YOLOv8s Detect, reg_max=16
@@ -57,7 +57,7 @@ moral:
   w_min: 0.05
   w_max: 1.0
   class_weights: null
-output_root: /home/hellen/Documentos/cattle-sfda/results/phase5_runs
+output_root: results/phase5_runs
 notes:
   - "E1/E3/E4 deben usar el mismo enriched train CSV y el mismo modelo inicial; solo cambia moral.weight_mode."
   - "No seleccionar épocas con legacy_val pseudo etiquetas. Evaluar por separado con el manifiesto de desarrollo y declarar su exposición histórica."
