@@ -30,6 +30,7 @@ ALLOWLIST = (
     "docs/remote_training_guide.md", "docs/experimental_protocol.md",
     "docs/moral_implementation_design.md", "docs/github_allowlist.md",
     "src/training_profiles.py", "src/batch_safety.py", "src/evaluate_preliminary.py",
+    "src/run_gpu_smoke.py",
     # Reviewed, data-free historical documentation, analysis code and unit tests.
     "configs/phase5/E0.yaml", "configs/phase5/E2.yaml",
     "docs/manual_execution_guide.md", "docs/preliminary_evaluation.md",
@@ -42,6 +43,7 @@ EXTENDED_ALLOWLIST = (
     "AGENTS.md", "configs/datasets/b1_r2_version.json", "configs/datasets/dataset_b1_r2_moral.yaml",
     "configs/phase8/common.yaml", "configs/phase8/E5.yaml", "configs/phase8/E6.yaml", "configs/phase8/E7.yaml",
     "docs/b1_r2_experiments.md", "tests/test_training_profiles.py",
+    "docs/windows_training_b1_r2.md",
 )
 # Derive roots on the export host; do not bake the investigator's home into code.
 # Literal local paths in the source of this function must not get rewritten into

@@ -1,4 +1,6 @@
 import json
+import contextlib
+import io
 import subprocess
 import sys
 import tempfile
@@ -17,6 +19,58 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TrainingProfileTests(unittest.TestCase):
+    def test_smoke_names_are_safe_on_both_windows_and_linux(self):
+        from src.run_gpu_smoke import smoke_output
+        with tempfile.TemporaryDirectory() as directory, patch('src.run_gpu_smoke.ROOT',Path(directory)):
+            self.assertEqual(smoke_output('b1_r2_batch8').name,'b1_r2_batch8')
+            for name in ('../outside','a/b','a\\b','CON','con.txt','LPT1','COM9','trailing.','bad:name',''):
+                with self.assertRaises(ValueError,msg=name):
+                    smoke_output(name)
+
+    def test_smoke_audit_must_match_batch_dataset_and_cuda(self):
+        from src.run_gpu_smoke import validate_batch_audit
+        audit={'status':'prospective_loader_only','cuda_available':True,'batch_size':8,'dataset_version_id':'v2'}
+        validate_batch_audit(audit,8,'v2')
+        for changed in (dict(audit,batch_size=16),dict(audit,dataset_version_id='old'),dict(audit,cuda_available=False)):
+            with self.assertRaises(ValueError):
+                validate_batch_audit(changed,8,'v2')
+
+    def test_smoke_check_never_calls_training(self):
+        from src.run_gpu_smoke import main
+        args=['--runtime-dir','unused','--batch-size','8','--name','test','--check']
+        with patch('src.run_gpu_smoke.inspect_smoke',return_value={'would_train':False}) as inspect, \
+             patch('src.run_gpu_smoke.run_smoke') as run, contextlib.redirect_stdout(io.StringIO()):
+            main(args)
+            inspect.assert_called_once()
+            run.assert_not_called()
+
+    def test_smoke_requires_an_explicit_mode(self):
+        from src.run_gpu_smoke import main
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+            main(['--runtime-dir','unused','--batch-size','8','--name','test'])
+        self.assertEqual(error.exception.code,2)
+
+    def test_smoke_passes_one_epoch_to_same_trainer_without_changing_recipe(self):
+        from src.run_gpu_smoke import run_smoke
+        from src.moral.trainer import MoralDetectionTrainer
+        from unittest.mock import Mock
+        common=yaml.safe_load((ROOT/'configs/phase8/common.yaml').read_text())
+        experiment=yaml.safe_load((ROOT/'configs/phase8/E7.yaml').read_text())
+        fake=Mock()
+        fake.train.side_effect=RuntimeError('unit test stops before any training')
+        inputs=(ROOT/'results/phase8_smoke/test',{'teacher':'fake.pt','version_id':'fixture'},experiment,common)
+        with patch('src.run_gpu_smoke.smoke_inputs',return_value=inputs), \
+             patch('ultralytics.YOLO',return_value=fake), patch('src.batch_safety.attach_batch_guard'):
+            with self.assertRaisesRegex(RuntimeError,'unit test stops'):
+                run_smoke(Path('unused'),8,'0','test')
+        passed=fake.train.call_args.kwargs
+        self.assertEqual(passed['epochs'],1)
+        self.assertIs(passed['trainer'],MoralDetectionTrainer)
+        self.assertEqual(passed['moral_weight_mode'],'combined')
+        self.assertFalse(passed['val'])
+        self.assertEqual(passed['patience'],0)
+        self.assertEqual(common['epochs'],150)
+
     def test_allowlist_matches_metadata_and_excludes_local_data(self):
         from src.prepare_github_export import ALLOWLIST, EXTENDED_ALLOWLIST
         expected = set(ALLOWLIST + EXTENDED_ALLOWLIST)

@@ -1,5 +1,10 @@
 # B1-r2 congelado: E5, E6 y E7 (preparados, no ejecutados)
 
+> **Windows/PowerShell:** seguir [windows_training_b1_r2.md](windows_training_b1_r2.md).
+> No pegar `export`, asignaciones Bash ni `<<'PY'` en PowerShell. El módulo
+> `src.run_gpu_smoke` ofrece ahora un smoke portable explícito de una época,
+> con inicio protegido para multiprocessing en Windows; no se ejecutó aquí.
+
 ## Identidad y estado
 
 - **B0**: DatasetB original; E1/E3/E4, 369 imágenes y 6842/36 pseudoetiquetas.
@@ -168,6 +173,21 @@ explícitamente B1-r2 y E5/E6/E7. Los outputs oficiales son `results/phase8_runs
    los datos. E4 además quedó en95 épocas.
 
 ## Smoke GPU aislado (una época, únicamente con autorización específica)
+
+### Interfaz portable recomendada (Linux y Windows)
+
+Con el runtime preparado, batch aprobado y auditoría prospectiva ya realizada:
+
+```bash
+python -m src.run_gpu_smoke --runtime-dir results/phase8_runtime_b1_r2 --batch-size 8 --device 0 --name b1_r2_combined_batch8_1epoch --check
+# Solo con autorización del smoke; fija una época, no150:
+python -m src.run_gpu_smoke --runtime-dir results/phase8_runtime_b1_r2 --batch-size 8 --device 0 --name b1_r2_combined_batch8_1epoch --run
+```
+
+El8 es un candidato, no una garantía. `--check` nunca entrena. No existe un flag
+`--smoke` en el launcher oficial. La receta inline de abajo se conserva como
+referencia Linux; en Windows usar el módulo, no stdin/here-document, para evitar
+que los procesos de carga de datos intenten repetir el código de inicio.
 
 No se ejecutó esta prueba durante la integración. No existe `--smoke` en el
 launcher: la receta siguiente invoca directamente el mismo trainer/modelo MORAL

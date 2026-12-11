@@ -2,6 +2,8 @@
 
 ## Entrenar en otra computadora
 
+**Windows/PowerShell:** [guía B1-r2 para Windows](docs/windows_training_b1_r2.md).
+
 Este checkout contiene código y configuración portable, no datos ni checkpoints.
 Para E5/E6/E7 se necesita **GPU NVIDIA compatible con CUDA**, entorno GPU aprobado
 y el bundle privado `cattle-sfda-training-bundle-b1-r2.zip`. No se sustituye GPU

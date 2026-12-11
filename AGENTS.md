@@ -68,6 +68,15 @@ runtimes, locks, smoke ni runs existentes.
 
 ### Batch efectivo y prueba GPU breve
 
+En Windows usar `docs/windows_training_b1_r2.md` y el módulo
+`python -m src.run_gpu_smoke` (una época explícita, con `--check`/`--run`).
+No pegar here-documents Bash en PowerShell ni lanzar entrenamiento a nivel
+superior de un script importado por workers. El módulo protege su inicio y usa
+`multiprocessing.freeze_support()`. Python3.11/RTX2080Ti fueron declarados, pero
+el driver y las wheels GPU compatibles aún deben comprobarse; preferir la
+referencia3.12 en un entorno aislado sin reemplazar Python3.11. No instalar ni
+entrenar automáticamente. Las instrucciones de smoke son preparación, no permiso.
+
 1. Registrar GPU/VRAM/driver, versiones y batch propuesto. Ejecutar los tres
    `--check` y el `--audit-batch` de E5 sobre el runtime nuevo. Este último no
    hace forward/backward y NO demuestra que el entrenamiento quepa en VRAM.

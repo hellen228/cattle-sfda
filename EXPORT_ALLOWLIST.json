@@ -40,6 +40,7 @@
     "src/training_profiles.py",
     "src/batch_safety.py",
     "src/evaluate_preliminary.py",
+    "src/run_gpu_smoke.py",
     "configs/phase5/E0.yaml",
     "configs/phase5/E2.yaml",
     "docs/manual_execution_guide.md",
@@ -60,6 +61,7 @@
     "configs/phase8/E6.yaml",
     "configs/phase8/E7.yaml",
     "docs/b1_r2_experiments.md",
-    "tests/test_training_profiles.py"
+    "tests/test_training_profiles.py",
+    "docs/windows_training_b1_r2.md"
   ]
 }
