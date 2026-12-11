@@ -24,7 +24,7 @@ para el entrenamiento desde el bundle verificado.
 
 ## Destino sugerido
 
-El repositorio Git actual detectado está en `<LOCAL_WORKSPACE>`. Preparar el
+El repositorio Git actual detectado está en `/home/hellen/Documentos`. Preparar el
 export bajo `/home/hellen/cattle-sfda-github`, fuera de ese repositorio. Ejecutar
 primero en modo comprobación y revisar el resultado; copiar solo con `--copy`.
 No ejecutar `git init`, `git add`, commit ni push hasta revisar el export y

@@ -36,7 +36,7 @@ EXTENDED_ALLOWLIST = (
     "configs/phase8/common.yaml", "configs/phase8/E5.yaml", "configs/phase8/E6.yaml", "configs/phase8/E7.yaml",
     "docs/b1_r2_experiments.md", "tests/test_training_profiles.py",
 )
-PRIVATE_ROOTS = ("<LOCAL_WORKSPACE>", "C:\\Users\\")
+PRIVATE_ROOTS = ("/home/hellen/Documentos", "C:\\Users\\")
 
 
 def _git_root(path: Path) -> Path | None:

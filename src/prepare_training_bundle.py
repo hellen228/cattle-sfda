@@ -288,8 +288,8 @@ def _portable_members(approved: dict[str, Any]) -> tuple[dict[str, bytes | Path]
             str(Path(approved["train_rows"][0]["source_image"]).parent): "images",
             str(project / "manifests/phase5_train.csv"): "manifests/phase5_train.csv",
             str(project / "manifests/phase5_train_images.txt"): "manifests/phase5_train_images.txt (not bundled)",
-            "<LOCAL_WORKSPACE>/AAgainPFC/DatasetB": "images",
-            "<LOCAL_WORKSPACE>/AAgainPFC/DatasetA_morphological_model/morphological_model.joblib": "morphology-model-not-bundled; scores are precomputed",
+            "/home/hellen/Documentos/AAgainPFC/DatasetB": "images",
+            "/home/hellen/Documentos/AAgainPFC/DatasetA_morphological_model/morphological_model.joblib": "morphology-model-not-bundled; scores are precomputed",
             str(project): ".",
         })
         files[member] = _zip_json_bytes(payload)

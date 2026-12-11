@@ -4,8 +4,8 @@ name: student_uniform_weights
 run_name: E1_student_uniform
 training: true
 trainer: src.moral.trainer.MoralDetectionTrainer
-initialization: models/teacher.pt (replaced by extracted bundle path)
-data: configs/datasets/dataset_b_phase5_moral.yaml (runtime override)
+initialization: /home/hellen/Documentos/AAgainPFC/runs/YOLO_Teacher_DatasetA_v2/weights/best.pt
+data: configs/datasets/dataset_b_phase5_moral.yaml
 train_manifest: manifests/phase5_train.csv
 enriched_pseudolabel_images_csv: results/pseudolabels_moral_v0_full/images.csv
 enriched_pseudolabel_audit_csv: results/pseudolabels_moral_v0_full/pseudo_labels_audit.csv

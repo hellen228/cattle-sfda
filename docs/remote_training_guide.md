@@ -85,14 +85,14 @@ cruce SHA-256 con el manifiesto de desarrollo/test.
 
 ## 3. Export de GitHub aislado del repositorio padre
 
-El repositorio Git actual está en `<LOCAL_WORKSPACE>`; no copiar el
+El repositorio Git actual está en `/home/hellen/Documentos`; no copiar el
 checkout completo ni inicializar un repo dentro de ese padre. La allow-list está
 en `docs/github_allowlist.md` y en `src/prepare_github_export.py`. El exportador
 no copia `.git`, rutas privadas, datasets, resultados, manifiestos históricos,
 entornos, bundles ni `config.yaml`; sanitiza YAML/documentación local.
 
 Destino sugerido: `/home/hellen/cattle-sfda-github` (afuera de
-`<LOCAL_WORKSPACE>`). Revisar primero sin copia:
+`/home/hellen/Documentos`). Revisar primero sin copia:
 
 ```bash
 python3 -m src.prepare_github_export --check \

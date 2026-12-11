@@ -1,0 +1,9 @@
+experiment_id: E0
+name: teacher_no_adaptation
+role: reference_only
+training: false
+run_name: E0_teacher_reference
+model: /home/hellen/Documentos/AAgainPFC/runs/YOLO_Teacher_DatasetA_v2/weights/best.pt
+checkpoint_sha256: 8b23f0f677f9eea3421e4f1c25ccf9732e49b1cf91424c1bec8cefae5efb74b2
+evaluation_manifest: manifests/phase5_development.csv
+evaluation_note: "Evaluar por grupos de desarrollo; reportar fuente/annotation_kind por separado. No es test final."
