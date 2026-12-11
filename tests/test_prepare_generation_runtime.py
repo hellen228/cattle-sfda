@@ -19,7 +19,11 @@ class PrepareGenerationRuntimeTests(unittest.TestCase):
     def test_remote_runtime_remaps_paths_and_keeps_train_allowlist_exact(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "project"
-            data = Path(temp) / "mounted_dataset_b"
+            # A non-canonical mount also exercises Windows short-name/junction
+            # normalization without requiring symlink privileges on either OS.
+            alias_parent = Path(temp) / "path_alias"
+            alias_parent.mkdir()
+            data = alias_parent / ".." / "mounted_dataset_b"
             models = Path(temp) / "models"
             (root / "manifests").mkdir(parents=True)
             data.mkdir()
@@ -91,7 +95,18 @@ class PrepareGenerationRuntimeTests(unittest.TestCase):
             with runtime_train.open(newline="", encoding="utf-8") as stream:
                 remapped_rows = list(csv.DictReader(stream))
             self.assertEqual(len(remapped_rows), 369)
-            self.assertTrue(all(Path(row["source_image"]).parent == data for row in remapped_rows))
+            expected_parent = data.resolve(strict=True)
+            self.assertNotEqual(data, expected_parent)  # regression fixture must exercise normalization
+            self.assertEqual({row["image_name"] for row in remapped_rows},
+                             {row["image_name"] for row in train_rows})
+            for row in remapped_rows:
+                with self.subTest(image=row["image_name"]):
+                    image = Path(row["source_image"])
+                    self.assertTrue(image.is_absolute())
+                    self.assertTrue(image.is_file())
+                    self.assertEqual(image.resolve(strict=True).parent, expected_parent)
+                    self.assertEqual(image.name, row["image_name"])
+                    self.assertEqual(digest(image), row["image_sha256"])
             runtime_config = yaml.safe_load(Path(report["runtime_config"]).read_text())
             self.assertEqual(runtime_config["data"]["dataset_b"]["root"], str(data.resolve()))
             self.assertEqual(runtime_config["models"]["teacher_best"], str(teacher.resolve()))
